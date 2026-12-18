@@ -210,6 +210,101 @@ export type Database = {
           },
         ]
       }
+      availability_version_slots: {
+        Row: {
+          capacity: number | null
+          from_time: string
+          id: string
+          slot_minutes: number | null
+          to_time: string
+          version_id: string
+          weekday: number
+        }
+        ComputedFields: never
+        Insert: {
+          capacity?: number | null
+          from_time: string
+          id?: string
+          slot_minutes?: number | null
+          to_time: string
+          version_id: string
+          weekday: number
+        }
+        Update: {
+          capacity?: number | null
+          from_time?: string
+          id?: string
+          slot_minutes?: number | null
+          to_time?: string
+          version_id?: string
+          weekday?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "availability_version_slots_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "availability_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      availability_versions: {
+        Row: {
+          clinic_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          practitioner_id: string
+          updated_at: string
+          valid_from: string | null
+          valid_until: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          clinic_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          practitioner_id: string
+          updated_at?: string
+          valid_from?: string | null
+          valid_until?: string | null
+        }
+        Update: {
+          clinic_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          practitioner_id?: string
+          updated_at?: string
+          valid_from?: string | null
+          valid_until?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "availability_versions_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "availability_versions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "availability_versions_practitioner_id_fkey"
+            columns: ["practitioner_id"]
+            isOneToOne: false
+            referencedRelation: "practitioners"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clinic_settings: {
         Row: {
           allow_professional_self_block: boolean | null

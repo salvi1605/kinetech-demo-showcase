@@ -50,6 +50,13 @@
       "when": 1792173899627,
       "tag": "0006_charge_receptionist_and_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797635789540,
+      "tag": "0007_create_availability_versions",
+      "breakpoints": true
     }
   ]
 }
