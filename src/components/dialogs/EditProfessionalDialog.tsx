@@ -19,7 +19,7 @@ import { AvailabilityEditor, type AvailabilityDay, type DayKey } from '@/compone
 import { supabase } from '@/integrations/supabase/client';
 import { dbAvailabilityToEditor, dayKeyToNumber } from '@/utils/availabilityHelpers';
 import { Loader2 } from 'lucide-react';
-import { syncBaseVersionSlots } from '@/utils/availabilityVersionsStorage';
+import { fetchBaseTemplateRows, syncBaseVersionSlots } from '@/utils/availabilityVersionsStorage';
 import { useAvailableUsersForPractitioner } from '@/hooks/useAvailableUsersForPractitioner';
 
 const professionalSchema = z.object({
@@ -106,10 +106,11 @@ export const EditProfessionalDialog = ({ professional, onClose }: EditProfession
 
         // Cargar disponibilidad y tratamientos en paralelo
         const [availRes, treatRes] = await Promise.all([
-          supabase
-            .from('practitioner_availability')
-            .select('weekday, from_time, to_time, capacity')
-            .eq('practitioner_id', professional.id),
+          // La plantilla actual es la versión base del profesional
+          fetchBaseTemplateRows(practitionerData.clinic_id, professional.id).then(
+            rows => ({ data: rows[professional.id] || [], error: null as unknown }),
+            error => ({ data: null, error })
+          ),
           supabase
             .from('practitioner_treatments')
             .select('treatment_type_id')

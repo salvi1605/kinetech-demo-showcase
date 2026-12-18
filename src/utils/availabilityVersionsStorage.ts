@@ -2,6 +2,14 @@ import { supabase } from '@/integrations/supabase/client';
 import type { AvailabilityDay } from '@/components/practitioners/AvailabilityEditor';
 import { dbAvailabilityToEditor } from '@/utils/availabilityHelpers';
 import { editorToSlotRows, type AvailabilityVersion } from '@/utils/availabilityVersions';
+import {
+  resolveAvailability,
+  type ResolvedAvailability,
+  type ResolverVersion,
+} from '@/utils/availabilityResolver';
+import type { AppointmentForImpact } from '@/utils/affectedAppointments';
+import { fetchAllRows } from '@/utils/fetchAllRows';
+import { formatPatientFullName } from '@/utils/formatters';
 
 const replaceVersionSlots = async (versionId: string, days: AvailabilityDay[]) => {
   const { error: deleteError } = await supabase
@@ -166,4 +174,99 @@ export const deleteScheduledVersion = async (id: string, clinicId: string) => {
     .eq('clinic_id', clinicId)
     .not('valid_from', 'is', null);
   if (error) throw error;
+};
+
+const VERSION_WITH_SLOTS =
+  'id, practitioner_id, valid_from, valid_until, created_at, availability_version_slots(weekday, from_time, to_time, capacity, slot_minutes)';
+
+/** Todas las versiones (base y fechadas) de la clínica o de un profesional, para el resolutor. */
+export const fetchResolverVersions = async (
+  clinicId: string,
+  practitionerId?: string
+): Promise<ResolverVersion[]> => {
+  let query = supabase.from('availability_versions').select(VERSION_WITH_SLOTS).eq('clinic_id', clinicId);
+  if (practitionerId) query = query.eq('practitioner_id', practitionerId);
+  const { data, error } = await query.order('created_at', { ascending: true }).order('id', { ascending: true });
+  if (error) throw error;
+
+  return (data || []).map(v => ({
+    id: v.id,
+    practitionerId: v.practitioner_id,
+    validFrom: v.valid_from,
+    validUntil: v.valid_until,
+    createdAt: v.created_at,
+    slots: (v.availability_version_slots || []).map(s => ({
+      weekday: s.weekday,
+      from: s.from_time.substring(0, 5),
+      to: s.to_time.substring(0, 5),
+      capacity: s.capacity,
+      slotMinutes: s.slot_minutes,
+    })),
+  }));
+};
+
+/** Horario vigente de un profesional en una fecha (lectura única para reservas y validaciones). */
+export const fetchResolvedAvailability = async (
+  clinicId: string,
+  practitionerId: string,
+  dateISO: string
+): Promise<ResolvedAvailability> => {
+  const versions = await fetchResolverVersions(clinicId, practitionerId);
+  return resolveAvailability(versions, practitionerId, dateISO);
+};
+
+type TemplateRow = { weekday: number; from_time: string; to_time: string; capacity: number | null };
+
+/** Plantilla actual (versión base) por profesional, en el formato de practitioner_availability. */
+export const fetchBaseTemplateRows = async (
+  clinicId: string,
+  practitionerId?: string
+): Promise<Record<string, TemplateRow[]>> => {
+  const versions = await fetchResolverVersions(clinicId, practitionerId);
+  const result: Record<string, TemplateRow[]> = {};
+  versions
+    .filter(v => v.validFrom === null)
+    .forEach(v => {
+      // Si hubiera más de una base, rige la más antigua (igual que el resolutor)
+      if (result[v.practitionerId]) return;
+      result[v.practitionerId] = v.slots.map(s => ({
+        weekday: s.weekday,
+        from_time: s.from,
+        to_time: s.to,
+        capacity: s.capacity,
+      }));
+    });
+  return result;
+};
+
+/** Turnos no cancelados de un profesional dentro del rango de una versión, desde `fromDate`. */
+export const fetchAppointmentsInRange = async (input: {
+  clinicId: string;
+  practitionerId: string;
+  fromDate: string;
+  untilDate: string | null;
+}): Promise<AppointmentForImpact[]> => {
+  const rows = await fetchAllRows<any>((from, to) => {
+    let query = supabase
+      .from('appointments')
+      .select(
+        'id, date, start_time, duration_minutes, status, patients(full_name, first_surname, second_surname, first_name, second_name), practitioners(display_name)'
+      )
+      .eq('clinic_id', input.clinicId)
+      .eq('practitioner_id', input.practitionerId)
+      .neq('status', 'cancelled')
+      .gte('date', input.fromDate);
+    if (input.untilDate) query = query.lte('date', input.untilDate);
+    return query.order('id').range(from, to);
+  });
+
+  return rows.map(r => ({
+    id: r.id,
+    date: r.date,
+    startTime: r.start_time.substring(0, 5),
+    durationMinutes: r.duration_minutes,
+    status: r.status,
+    patientName: r.patients ? formatPatientFullName(r.patients) : 'Sin paciente',
+    practitionerName: r.practitioners?.display_name || '',
+  }));
 };

@@ -86,7 +86,7 @@ function seed(appts: Row[], evolutions: Row[] = []) {
     patient_clinical_notes: evolutions,
     practitioners: PRACTITIONERS,
     treatment_types: TREATMENTS,
-    practitioner_availability: [],
+    availability_versions: [],
     schedule_exceptions: [],
     holiday_calendar: [],
   };

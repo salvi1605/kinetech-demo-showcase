@@ -23,6 +23,8 @@ import {
   deleteScheduledVersion,
   updateScheduledVersion,
 } from '@/utils/availabilityVersionsStorage';
+import { AFFECTED_APPOINTMENTS_KEY, loadAffectedAppointments } from '@/hooks/useAffectedAppointments';
+import { AffectedAppointments, affectedCountText } from './AffectedAppointments';
 import { ScheduleChangeDialog, type ScheduleChangeValues } from './ScheduleChangeDialog';
 
 interface ScheduledChangesSectionProps {
@@ -59,15 +61,32 @@ export function ScheduledChangesSection({
   // Se listan los cambios que todavía no terminaron; los ya terminados quedan archivados.
   const visible = versions.filter(v => v.validUntil === null || v.validUntil >= today);
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: availabilityVersionsKey(clinicId) });
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: availabilityVersionsKey(clinicId) });
+    await queryClient.invalidateQueries({ queryKey: [AFFECTED_APPOINTMENTS_KEY, clinicId] });
+  };
+
+  // Avisa cuántos turnos quedan fuera del horario nuevo. Solo informa: no bloquea ni modifica turnos.
+  const affectedNotice = async (values: ScheduleChangeValues) => {
+    try {
+      const affected = await loadAffectedAppointments({ clinicId, practitionerId, ...values });
+      if (affected.length === 0) return ' Ningún turno queda fuera del nuevo horario.';
+      return ` Atención: ${affectedCountText(affected.length)}. Revísalos en el detalle del cambio; no se movió ni se canceló ninguno.`;
+    } catch (err) {
+      console.error('Error computing affected appointments:', err);
+      return ' No se pudo calcular si hay turnos afectados; revisa el detalle del cambio.';
+    }
+  };
 
   const handleSubmit = async (values: ScheduleChangeValues) => {
     if (dialog?.mode === 'edit') {
       await updateScheduledVersion({ id: dialog.version.id, clinicId, ...values });
-      toast({ title: 'Cambio programado actualizado', description: `Regirá desde el ${formatDateEs(values.validFrom)}.` });
+      const notice = await affectedNotice(values);
+      toast({ title: 'Cambio programado actualizado', description: `Regirá desde el ${formatDateEs(values.validFrom)}.${notice}` });
     } else {
       await createScheduledVersion({ clinicId, practitionerId, createdBy, ...values });
-      toast({ title: 'Cambio programado', description: `El nuevo horario regirá desde el ${formatDateEs(values.validFrom)}.` });
+      const notice = await affectedNotice(values);
+      toast({ title: 'Cambio programado', description: `El nuevo horario regirá desde el ${formatDateEs(values.validFrom)}.${notice}` });
     }
     await refresh();
   };
@@ -131,7 +150,8 @@ export function ScheduledChangesSection({
             {visible.map(v => {
               const started = v.validFrom <= today;
               return (
-                <li key={v.id} className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-start sm:justify-between">
+                <li key={v.id} className="space-y-3 rounded-lg border p-4">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                       <span>
@@ -167,6 +187,15 @@ export function ScheduledChangesSection({
                       Borrar
                     </Button>
                   </div>
+                  </div>
+                  <AffectedAppointments
+                    versionId={v.id}
+                    clinicId={clinicId}
+                    practitionerId={practitionerId}
+                    validFrom={v.validFrom}
+                    validUntil={v.validUntil}
+                    days={v.days}
+                  />
                 </li>
               );
             })}

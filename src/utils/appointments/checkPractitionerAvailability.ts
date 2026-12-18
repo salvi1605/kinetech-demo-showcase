@@ -1,4 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
+import { weekdayOfDate } from '@/utils/availabilityResolver';
+import { fetchResolvedAvailability } from '@/utils/availabilityVersionsStorage';
 
 interface AvailabilityCheck {
   practitionerId: string;
@@ -20,16 +22,6 @@ interface AvailabilityResult {
 }
 
 /**
- * Convierte una fecha ISO (YYYY-MM-DD) al weekday numérico usado en practitioner_availability.
- * 0 = Domingo, 1 = Lunes, ..., 6 = Sábado (convención JS getDay()).
- */
-function getWeekdayFromDate(dateISO: string): number {
-  const [year, month, day] = dateISO.split('-').map(Number);
-  const date = new Date(year, month - 1, day);
-  return date.getDay();
-}
-
-/**
  * Normaliza un string de hora a formato HH:mm (5 caracteres).
  * Soporta "08:00:00" → "08:00" y "08:00" → "08:00".
  */
@@ -39,7 +31,7 @@ function normalizeTime(time: string): string {
 
 /**
  * Verifica si la hora de inicio de una cita cae dentro de la disponibilidad
- * configurada para un profesional en el día de la semana correspondiente,
+ * vigente del profesional en esa fecha (versión fechada o plantilla base),
  * O dentro de una excepción de tipo extended_hours para esa fecha específica.
  *
  * Si el profesional NO tiene disponibilidad configurada, se permite (fail-open)
@@ -48,16 +40,14 @@ function normalizeTime(time: string): string {
 export async function checkPractitionerAvailability(
   candidate: AvailabilityCheck
 ): Promise<AvailabilityResult> {
-  const weekday = getWeekdayFromDate(candidate.date);
+  const weekday = weekdayOfDate(candidate.date);
 
-  // Fetch regular availability and extended_hours exceptions in parallel
-  const [slotsRes, extendedRes] = await Promise.all([
-    supabase
-      .from('practitioner_availability')
-      .select('from_time, to_time')
-      .eq('practitioner_id', candidate.practitionerId)
-      .eq('clinic_id', candidate.clinicId)
-      .eq('weekday', weekday),
+  // Horario vigente en esa fecha (versión fechada o base) y excepciones extended_hours, en paralelo
+  const [resolved, extendedRes] = await Promise.all([
+    fetchResolvedAvailability(candidate.clinicId, candidate.practitionerId, candidate.date).catch(err => {
+      console.error('Error checking practitioner availability:', err);
+      return null;
+    }),
     supabase
       .from('schedule_exceptions')
       .select('from_time, to_time')
@@ -67,29 +57,20 @@ export async function checkPractitionerAvailability(
       .eq('type', 'extended_hours'),
   ]);
 
-  if (slotsRes.error) {
-    console.error('Error checking practitioner availability:', slotsRes.error);
+  if (!resolved) {
     return { available: true, hasAvailabilityConfigured: false, availableSlots: [] };
   }
 
-  const slots = slotsRes.data || [];
+  const slots = resolved.daySlots;
   const extendedSlots = extendedRes.data || [];
 
-  // If no regular availability for this weekday, check if has ANY availability configured
   if (slots.length === 0 && extendedSlots.length === 0) {
-    const { data: anySlots, error: anyError } = await supabase
-      .from('practitioner_availability')
-      .select('id')
-      .eq('practitioner_id', candidate.practitionerId)
-      .eq('clinic_id', candidate.clinicId)
-      .limit(1);
-
-    if (anyError || !anySlots || anySlots.length === 0) {
-      // No availability configured at all → fail-open
+    if (!resolved.configured) {
+      // Sin horario configurado → no se restringe (fail-open)
       return { available: true, hasAvailabilityConfigured: false, availableSlots: [] };
     }
 
-    // Has availability on other days but not this one and no extended_hours
+    // El horario vigente en esa fecha no incluye este día y no hay extended_hours
     const dayNames = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
     return {
       available: false,
@@ -101,10 +82,7 @@ export async function checkPractitionerAvailability(
 
   // Combine regular slots + extended_hours into one list
   const availableSlots: AvailabilitySlot[] = [
-    ...slots.map(s => ({
-      from: normalizeTime(s.from_time),
-      to: normalizeTime(s.to_time),
-    })),
+    ...slots.map(s => ({ from: s.from, to: s.to })),
     ...extendedSlots
       .filter(s => s.from_time && s.to_time)
       .map(s => ({

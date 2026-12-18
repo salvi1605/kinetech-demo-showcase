@@ -5,6 +5,8 @@ import { format, eachDayOfInterval, eachWeekOfInterval, startOfWeek, endOfWeek, 
 import { es } from 'date-fns/locale';
 import { calculateAppointmentBreakdown, calculatePractitionerPatients } from '@/utils/reportMetrics';
 import { fetchAllRows } from '@/utils/fetchAllRows';
+import { resolveAvailability } from '@/utils/availabilityResolver';
+import { fetchResolverVersions } from '@/utils/availabilityVersionsStorage';
 
 /** Parse 'YYYY-MM-DD' as local date (avoids UTC shift from new Date(string)) */
 function parseLocalDate(dateStr: string): Date {
@@ -45,17 +47,9 @@ export function useOperationalReport(filters: ReportFilters) {
       });
 
       // Fetch availability to estimate capacity
-      let aq = supabase
-        .from('practitioner_availability')
-        .select('practitioner_id, weekday, from_time, to_time, slot_minutes, capacity')
-        .eq('clinic_id', clinicId!);
-
-      if (filters.practitionerId) {
-        aq = aq.eq('practitioner_id', filters.practitionerId);
-      }
-
-      const { data: availability, error: aErr } = await aq;
-      if (aErr) throw aErr;
+      // Horarios por versión: cada fecha usa el horario que regía ese día
+      const versions = await fetchResolverVersions(clinicId!, filters.practitionerId || undefined);
+      const versionPractitionerIds = Array.from(new Set(versions.map(v => v.practitionerId)));
 
       // Fetch schedule exceptions (closures, practitioner blocks)
       const { data: exceptions } = await supabase
@@ -93,19 +87,13 @@ export function useOperationalReport(filters: ReportFilters) {
         }
       });
 
-      // Calculate slots per day of week from availability
-      // Capacity = blocks × concurrent patients (from practitioner_availability.capacity)
-      interface PractSlot { practitionerId: string; weekday: number; slots: number; }
-      const practSlots: PractSlot[] = [];
-      (availability || []).forEach(a => {
-        const from = timeToMinutes(a.from_time);
-        const to = timeToMinutes(a.to_time);
-        const slotMin = a.slot_minutes || 30;
-        const concurrent = a.capacity || 1;
-        const blocks = Math.floor((to - from) / slotMin);
-        const slots = blocks * concurrent;
-        practSlots.push({ practitionerId: a.practitioner_id, weekday: a.weekday, slots });
-      });
+      // Capacity of one practitioner on one date = blocks × concurrent patients of the
+      // schedule version in force that day
+      const capacityOn = (practitionerId: string, dateStr: string) =>
+        resolveAvailability(versions, practitionerId, dateStr).daySlots.reduce((sum, a) => {
+          const blocks = Math.floor((timeToMinutes(a.to) - timeToMinutes(a.from)) / (a.slotMinutes || 30));
+          return sum + blocks * (a.capacity || 1);
+        }, 0);
 
       // Group by period
       const periods = filters.groupBy === 'month'
@@ -133,14 +121,13 @@ export function useOperationalReport(filters: ReportFilters) {
         let capacity = 0;
         const d = new Date(pStart);
         while (d <= pEnd) {
-          const dow = d.getDay();
           const dateStr = format(d, 'yyyy-MM-dd');
           if (!closedDates.has(dateStr)) {
             // Sum slots for each practitioner that isn't individually blocked on this date
-            practSlots.filter(ps => ps.weekday === dow).forEach(ps => {
-              const practClosed = practitionerClosedDates.get(ps.practitionerId);
+            versionPractitionerIds.forEach(practitionerId => {
+              const practClosed = practitionerClosedDates.get(practitionerId);
               if (!practClosed || !practClosed.has(dateStr)) {
-                capacity += ps.slots;
+                capacity += capacityOn(practitionerId, dateStr);
               }
             });
           }
@@ -215,11 +202,8 @@ export function useProductivityReport(filters: ReportFilters) {
         .eq('is_active', true);
       if (pErr) throw pErr;
 
-      const { data: availability, error: aErr } = await supabase
-        .from('practitioner_availability')
-        .select('practitioner_id, weekday, from_time, to_time')
-        .eq('clinic_id', clinicId!);
-      if (aErr) throw aErr;
+      // Horarios por versión: cada fecha usa el horario que regía ese día
+      const versions = await fetchResolverVersions(clinicId!);
 
       // Unique days in range per practitioner
       const practMap = new Map<string, {
@@ -237,13 +221,11 @@ export function useProductivityReport(filters: ReportFilters) {
       (practitioners || []).forEach(p => {
         // Calc available hours: count weekdays in range with availability
         let availMinutes = 0;
-        const practAvail = (availability || []).filter(a => a.practitioner_id === p.id);
         const d = new Date(parseLocalDate(filters.dateFrom));
         const endD = parseLocalDate(filters.dateTo);
         while (d <= endD) {
-          const dow = d.getDay();
-          practAvail.filter(a => a.weekday === dow).forEach(a => {
-            availMinutes += timeToMinutes(a.to_time) - timeToMinutes(a.from_time);
+          resolveAvailability(versions, p.id, format(d, 'yyyy-MM-dd')).daySlots.forEach(a => {
+            availMinutes += timeToMinutes(a.to) - timeToMinutes(a.from);
           });
           d.setDate(d.getDate() + 1);
         }

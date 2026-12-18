@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { fetchResolvedAvailability } from '@/utils/availabilityVersionsStorage';
 import { useClinicSettings, generateTimeSlots, formatTimeShort } from '@/hooks/useClinicSettings';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AlertTriangle, Ban } from 'lucide-react';
@@ -63,8 +64,6 @@ export const RescheduleSlotPicker = ({
       setIsDayBlocked(false);
       setNoAvailability(false);
 
-      const weekday = new Date(date + 'T12:00:00').getDay();
-
       const [aptsRes, excRes, availRes, extRes] = await Promise.all([
         supabase
           .from('appointments')
@@ -78,12 +77,13 @@ export const RescheduleSlotPicker = ({
           .eq('clinic_id', clinicId)
           .eq('date', date)
           .or(`practitioner_id.is.null,practitioner_id.eq.${practitionerId}`),
-        supabase
-          .from('practitioner_availability')
-          .select('from_time, to_time')
-          .eq('clinic_id', clinicId)
-          .eq('practitioner_id', practitionerId)
-          .eq('weekday', weekday),
+        // Horario vigente en esa fecha (versión fechada o plantilla base)
+        fetchResolvedAvailability(clinicId, practitionerId, date)
+          .then(r => ({ data: r.daySlots.map(s => ({ from_time: s.from, to_time: s.to })) }))
+          .catch(err => {
+            console.error('Error resolving practitioner availability:', err);
+            return { data: [] as { from_time: string; to_time: string }[] };
+          }),
         supabase
           .from('schedule_exceptions')
           .select('from_time, to_time')

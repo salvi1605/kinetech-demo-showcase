@@ -8,11 +8,10 @@ import { EmptyState } from '@/components/shared/EmptyState';
 import { RoleGuard } from '@/components/shared/RoleGuard';
 import { useApp } from '@/contexts/AppContext';
 import { usePractitioners } from '@/hooks/usePractitioners';
-import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
 import { dbAvailabilityToEditor, getActiveDaysSummary } from '@/utils/availabilityHelpers';
 import { validateWeeklyTemplate } from '@/utils/availabilityVersions';
-import { saveCurrentTemplate } from '@/utils/availabilityVersionsStorage';
+import { fetchBaseTemplateRows, saveCurrentTemplate } from '@/utils/availabilityVersionsStorage';
 import { useAvailabilityVersions } from '@/hooks/useAvailabilityVersions';
 import { ScheduledChangesSection } from '@/components/availability/ScheduledChangesSection';
 
@@ -48,19 +47,8 @@ export const Availability = () => {
     }
     try {
       setLoadingAvailability(true);
-      const { data, error } = await supabase
-        .from('practitioner_availability')
-        .select('practitioner_id, weekday, from_time, to_time, capacity')
-        .eq('clinic_id', clinicId);
-
-      if (error) throw error;
-
-      // Group by practitioner_id
-      const grouped: Record<string, { weekday: number; from_time: string; to_time: string; capacity?: number | null }[]> = {};
-      (data || []).forEach(row => {
-        if (!grouped[row.practitioner_id]) grouped[row.practitioner_id] = [];
-        grouped[row.practitioner_id].push(row);
-      });
+      // La plantilla actual es la versión base (valid_from NULL) de cada profesional
+      const grouped = await fetchBaseTemplateRows(clinicId);
 
       // Convert to editor format for each practitioner
       const map: PractitionerAvailabilityMap = {};
