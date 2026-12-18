@@ -34,26 +34,7 @@ export const syncBaseVersionSlots = async (
   practitionerId: string,
   days: AvailabilityDay[]
 ) => {
-  const { data: existing, error: findError } = await supabase
-    .from('availability_versions')
-    .select('id')
-    .eq('clinic_id', clinicId)
-    .eq('practitioner_id', practitionerId)
-    .is('valid_from', null)
-    .order('created_at', { ascending: true })
-    .limit(1);
-  if (findError) throw findError;
-
-  let baseId = existing?.[0]?.id;
-  if (!baseId) {
-    const { data: created, error: createError } = await supabase
-      .from('availability_versions')
-      .insert({ clinic_id: clinicId, practitioner_id: practitionerId, valid_from: null, valid_until: null })
-      .select('id')
-      .single();
-    if (createError) throw createError;
-    baseId = created.id;
-  }
+  const baseId = await findOrCreateBaseId(clinicId, practitionerId);
 
   await replaceVersionSlots(baseId, days);
 };
@@ -295,4 +276,203 @@ export const fetchAppointmentsInRange = async (input: {
     patientName: r.patients ? formatPatientFullName(r.patients) : 'Sin paciente',
     practitionerName: r.practitioners?.display_name || '',
   }));
+};
+
+// ───────────────────────── Copiar horario entre profesionales ─────────────────────────
+
+export interface BaseSlotRow {
+  weekday: number;
+  from_time: string;
+  to_time: string;
+  capacity: number | null;
+  slot_minutes: number | null;
+}
+
+/**
+ * Franjas de la versión base (valid_from NULL) por profesional.
+ * Solo consulta versiones base: nunca lee cambios programados (versiones fechadas).
+ */
+export const fetchBaseSlotRows = async (
+  clinicId: string,
+  practitionerId?: string
+): Promise<Record<string, BaseSlotRow[]>> => {
+  let query = supabase
+    .from('availability_versions')
+    .select('id, practitioner_id, availability_version_slots(weekday, from_time, to_time, capacity, slot_minutes)')
+    .eq('clinic_id', clinicId)
+    .is('valid_from', null);
+  if (practitionerId) query = query.eq('practitioner_id', practitionerId);
+  const { data, error } = await query.order('created_at', { ascending: true }).order('id', { ascending: true });
+  if (error) throw error;
+
+  const result: Record<string, BaseSlotRow[]> = {};
+  (data || []).forEach(v => {
+    // Si hubiera más de una base, rige la más antigua (igual que el resolutor)
+    if (result[v.practitioner_id]) return;
+    result[v.practitioner_id] = (v.availability_version_slots || []).map(s => ({
+      weekday: s.weekday,
+      from_time: s.from_time,
+      to_time: s.to_time,
+      capacity: s.capacity,
+      slot_minutes: s.slot_minutes,
+    }));
+  });
+  return result;
+};
+
+const findOrCreateBaseId = async (clinicId: string, practitionerId: string): Promise<string> => {
+  const { data: existing, error: findError } = await supabase
+    .from('availability_versions')
+    .select('id')
+    .eq('clinic_id', clinicId)
+    .eq('practitioner_id', practitionerId)
+    .is('valid_from', null)
+    .order('created_at', { ascending: true })
+    .limit(1);
+  if (findError) throw findError;
+  if (existing?.[0]?.id) return existing[0].id;
+
+  const { data: created, error: createError } = await supabase
+    .from('availability_versions')
+    .insert({ clinic_id: clinicId, practitioner_id: practitionerId, valid_from: null, valid_until: null })
+    .select('id')
+    .single();
+  if (createError) throw createError;
+  return created.id;
+};
+
+const idsOf = (rows: { id: string }[] | null) => (rows || []).map(r => r.id);
+
+const deleteByIds = async (table: 'practitioner_availability' | 'availability_version_slots', ids: string[]) => {
+  if (ids.length === 0) return;
+  const { error } = await supabase.from(table).delete().in('id', ids);
+  if (error) throw error;
+};
+
+/**
+ * - copied: el destino quedó con el horario del origen, en la versión base y en practitioner_availability.
+ * - failed: no se pudo copiar y el destino conserva su horario anterior, sin cambios.
+ * - needs_review: falló la limpieza final y el destino puede tener franjas repetidas; hay que revisarlo.
+ */
+export type CopyTargetStatus = 'copied' | 'failed' | 'needs_review';
+
+export interface CopyTargetResult {
+  practitionerId: string;
+  status: CopyTargetStatus;
+}
+
+/**
+ * Reemplaza el horario base de un destino sin dejarlo a medias: primero agrega las franjas nuevas
+ * (si algo falla, las quita y el destino queda como estaba) y recién después borra las anteriores.
+ */
+const copyRowsToTarget = async (
+  clinicId: string,
+  targetId: string,
+  rows: BaseSlotRow[]
+): Promise<CopyTargetStatus> => {
+  let oldLegacyIds: string[] = [];
+  let oldBaseSlotIds: string[] = [];
+  let newLegacyIds: string[] = [];
+  let newBaseSlotIds: string[] = [];
+  let inserted = false;
+
+  const removeOld = async () => {
+    await deleteByIds('practitioner_availability', oldLegacyIds);
+    await deleteByIds('availability_version_slots', oldBaseSlotIds);
+  };
+
+  try {
+    const baseId = await findOrCreateBaseId(clinicId, targetId);
+
+    const oldLegacy = await supabase
+      .from('practitioner_availability')
+      .select('id')
+      .eq('clinic_id', clinicId)
+      .eq('practitioner_id', targetId);
+    if (oldLegacy.error) throw oldLegacy.error;
+    oldLegacyIds = idsOf(oldLegacy.data);
+
+    const oldSlots = await supabase.from('availability_version_slots').select('id').eq('version_id', baseId);
+    if (oldSlots.error) throw oldSlots.error;
+    oldBaseSlotIds = idsOf(oldSlots.data);
+
+    const newLegacy = await supabase
+      .from('practitioner_availability')
+      .insert(
+        rows.map(r => ({
+          clinic_id: clinicId,
+          practitioner_id: targetId,
+          weekday: r.weekday,
+          from_time: r.from_time,
+          to_time: r.to_time,
+          capacity: r.capacity,
+          slot_minutes: r.slot_minutes,
+        }))
+      )
+      .select('id');
+    if (newLegacy.error) throw newLegacy.error;
+    newLegacyIds = idsOf(newLegacy.data);
+
+    const newSlots = await supabase
+      .from('availability_version_slots')
+      .insert(
+        rows.map(r => ({
+          version_id: baseId,
+          weekday: r.weekday,
+          from_time: r.from_time,
+          to_time: r.to_time,
+          ...(r.capacity != null ? { capacity: r.capacity } : {}),
+          ...(r.slot_minutes != null ? { slot_minutes: r.slot_minutes } : {}),
+        }))
+      )
+      .select('id');
+    if (newSlots.error) throw newSlots.error;
+    newBaseSlotIds = idsOf(newSlots.data);
+
+    inserted = true;
+    await removeOld();
+    return 'copied';
+  } catch (err) {
+    console.error('Error copying schedule to practitioner:', err);
+    try {
+      if (inserted) {
+        // Las franjas nuevas ya están completas: se reintenta una vez quitar las anteriores
+        await removeOld();
+        return 'copied';
+      }
+      // No se llegó a completar: se quitan las franjas nuevas y el destino queda como estaba
+      await deleteByIds('practitioner_availability', newLegacyIds);
+      await deleteByIds('availability_version_slots', newBaseSlotIds);
+      return 'failed';
+    } catch (cleanupError) {
+      console.error('Error cleaning up after failed schedule copy:', cleanupError);
+      return 'needs_review';
+    }
+  }
+};
+
+export const COPY_SOURCE_EMPTY = 'COPY_SOURCE_EMPTY';
+export const COPY_NO_TARGETS = 'COPY_NO_TARGETS';
+
+/**
+ * Copia el horario base del profesional origen a la versión base de cada destino y deja
+ * practitioner_availability de cada destino idéntica. No lee ni modifica cambios programados.
+ * Si el origen no tiene horario, no copia nada (nunca vacía el horario de un destino).
+ */
+export const copyBaseSchedule = async (input: {
+  clinicId: string;
+  sourceId: string;
+  targetIds: string[];
+}): Promise<CopyTargetResult[]> => {
+  const targets = Array.from(new Set(input.targetIds)).filter(id => id !== input.sourceId);
+  if (targets.length === 0) throw new Error(COPY_NO_TARGETS);
+
+  const rows = (await fetchBaseSlotRows(input.clinicId, input.sourceId))[input.sourceId] || [];
+  if (rows.length === 0) throw new Error(COPY_SOURCE_EMPTY);
+
+  const results: CopyTargetResult[] = [];
+  for (const practitionerId of targets) {
+    results.push({ practitionerId, status: await copyRowsToTarget(input.clinicId, practitionerId, rows) });
+  }
+  return results;
 };

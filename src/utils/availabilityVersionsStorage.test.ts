@@ -8,11 +8,21 @@ let baseRows: any[] = [];
 let updatedRows: { id: string }[] = [];
 let extendedRows: { from_time: string; to_time: string }[] = [];
 let failSlotsInsert = false;
+// Copiar horario: respuestas y fallos simulados por operación
+let copyDb: ((op: Op) => any) | null = null;
+let failOp: ((op: Op) => boolean) | null = null;
+let idSeq = 0;
 
 const builder = (table: string) => {
   const op: Op = { table, action: 'select', filters: [] };
   ops.push(op);
   const result = () => {
+    if (failOp && failOp(op)) return { data: null, error: new Error('simulated failure') };
+    if (copyDb) {
+      const custom = copyDb(op);
+      if (custom !== undefined) return { data: custom, error: null };
+      if (op.action === 'insert' && Array.isArray(op.payload)) return { data: op.payload.map(() => ({ id: `new-${++idSeq}` })), error: null };
+    }
     if (table === 'availability_versions' && op.action === 'select') return { data: baseRows, error: null };
     if (table === 'availability_versions' && op.action === 'insert') return { data: { id: 'new-version' }, error: null };
     if (table === 'availability_versions' && op.action === 'update') return { data: updatedRows, error: null };
@@ -28,6 +38,7 @@ const builder = (table: string) => {
     update: (payload: any) => { op.action = 'update'; op.payload = payload; return b; },
     delete: () => { op.action = 'delete'; return b; },
     eq: (col: string, val: any) => { op.filters.push(`${col}=${val}`); return b; },
+    in: (col: string, vals: any[]) => { op.filters.push(`${col} in ${vals.join(',')}`); return b; },
     is: (col: string, val: any) => { op.filters.push(`${col} is ${val}`); return b; },
     not: (col: string, o: string, val: any) => { op.filters.push(`${col} not ${o} ${val}`); return b; },
     order: () => b,
@@ -45,6 +56,7 @@ const {
   deleteScheduledVersion,
   updateScheduledVersion,
   setScheduledVersionEnd,
+  copyBaseSchedule,
 } = await import('./availabilityVersionsStorage');
 const { checkPractitionerAvailability } = await import('./appointments/checkPractitionerAvailability');
 
@@ -60,6 +72,9 @@ beforeEach(() => {
   updatedRows = [{ id: 'v-9' }];
   extendedRows = [];
   failSlotsInsert = false;
+  copyDb = null;
+  failOp = null;
+  idSeq = 0;
 });
 
 describe('guardar la plantilla actual', () => {
@@ -186,5 +201,118 @@ describe('validación de horario al editar un turno (lee el resolutor)', () => {
     extendedRows = [{ from_time: '09:00:00', to_time: '11:00:00' }];
     expect((await check('2027-02-01', '09:30')).available).toBe(true);
     expect((await check('2027-02-01', '12:00')).available).toBe(false);
+  });
+});
+
+describe('copiar horario entre profesionales', () => {
+  const srcSlots = [
+    { weekday: 1, from_time: '08:00:00', to_time: '12:00:00', capacity: 3, slot_minutes: 30 },
+    { weekday: 3, from_time: '14:00:00', to_time: '18:00:00', capacity: 2, slot_minutes: 30 },
+  ];
+  const has = (op: Op, f: string) => op.filters.includes(f);
+  /** Base simulada: `bases` = versión base por profesional; `sourceSlots` = franjas del origen. */
+  const db = (opts: { sourceSlots?: any[]; bases?: Record<string, string> }) => (op: Op) => {
+    const bases = opts.bases ?? { 'pro-b': 'base-b', 'pro-c': 'base-c' };
+    if (op.table === 'availability_versions' && op.action === 'select') {
+      if (has(op, 'practitioner_id=pro-src')) {
+        return [{ id: 'base-src', practitioner_id: 'pro-src', availability_version_slots: opts.sourceSlots ?? srcSlots }];
+      }
+      const pro = Object.keys(bases).find(p => has(op, `practitioner_id=${p}`));
+      return pro ? [{ id: bases[pro] }] : [];
+    }
+    if (op.table === 'availability_versions' && op.action === 'insert') return { id: `created-${op.payload.practitioner_id}` };
+    if (op.table === 'practitioner_availability' && op.action === 'select') return [{ id: 'old-legacy-1' }, { id: 'old-legacy-2' }];
+    if (op.table === 'availability_version_slots' && op.action === 'select') return [{ id: 'old-slot-1' }];
+    return undefined;
+  };
+  const copy = (targetIds: string[]) => copyBaseSchedule({ clinicId: 'clinic-1', sourceId: 'pro-src', targetIds });
+  const shape = (rows: any[]) => rows.map(r => `${r.weekday} ${r.from_time}-${r.to_time} c${r.capacity} m${r.slot_minutes}`);
+  const inserts = (table: string) => ops.filter(o => o.table === table && o.action === 'insert');
+  const deletes = (table: string) => ops.filter(o => o.table === table && o.action === 'delete');
+
+  test('origen con horario: cada destino queda idéntico en la versión base y en practitioner_availability', async () => {
+    copyDb = db({});
+    const res = await copy(['pro-b', 'pro-c']);
+    expect(res).toEqual([
+      { practitionerId: 'pro-b', status: 'copied' },
+      { practitionerId: 'pro-c', status: 'copied' },
+    ]);
+
+    const legacy = inserts('practitioner_availability');
+    const slots = inserts('availability_version_slots');
+    expect(legacy.map(o => o.payload[0].practitioner_id)).toEqual(['pro-b', 'pro-c']);
+    expect(slots.map(o => o.payload[0].version_id)).toEqual(['base-b', 'base-c']);
+    [...legacy, ...slots].forEach(o => expect(shape(o.payload)).toEqual(shape(srcSlots)));
+    expect(legacy.every(o => o.payload.every((r: any) => r.clinic_id === 'clinic-1'))).toBe(true);
+
+    // Reemplaza: borra solo las franjas anteriores del destino, por id y después de insertar las nuevas
+    expect(deletes('practitioner_availability').map(o => o.filters)).toEqual([
+      ['id in old-legacy-1,old-legacy-2'],
+      ['id in old-legacy-1,old-legacy-2'],
+    ]);
+    expect(deletes('availability_version_slots').every(o => o.filters[0] === 'id in old-slot-1')).toBe(true);
+    const firstDelete = ops.findIndex(o => o.action === 'delete');
+    const firstSlotInsert = ops.findIndex(o => o.table === 'availability_version_slots' && o.action === 'insert');
+    expect(firstSlotInsert).toBeLessThan(firstDelete);
+  });
+
+  test('origen sin horario: se bloquea y no se escribe nada en ningún destino', async () => {
+    copyDb = db({ sourceSlots: [] });
+    await expect(copy(['pro-b'])).rejects.toThrow('COPY_SOURCE_EMPTY');
+    expect(ops.some(o => o.action !== 'select')).toBe(false);
+  });
+
+  test('el origen nunca es destino de sí mismo', async () => {
+    copyDb = db({});
+    await expect(copy(['pro-src'])).rejects.toThrow('COPY_NO_TARGETS');
+    const res = await copy(['pro-src', 'pro-b', 'pro-b']);
+    expect(res).toEqual([{ practitionerId: 'pro-b', status: 'copied' }]);
+  });
+
+  test('destino sin versión base: se crea y recibe las franjas', async () => {
+    copyDb = db({ bases: {} });
+    const res = await copy(['pro-b']);
+    expect(res[0].status).toBe('copied');
+    const created = inserts('availability_versions')[0];
+    expect(created.payload).toMatchObject({ clinic_id: 'clinic-1', practitioner_id: 'pro-b', valid_from: null, valid_until: null });
+    expect(inserts('availability_version_slots')[0].payload.every((r: any) => r.version_id === 'created-pro-b')).toBe(true);
+  });
+
+  test('las versiones fechadas no se leen ni se modifican', async () => {
+    copyDb = db({});
+    await copy(['pro-b', 'pro-c']);
+    const versionOps = ops.filter(o => o.table === 'availability_versions');
+    // Toda consulta de versiones filtra por la base; nunca se actualiza ni se borra una versión
+    expect(versionOps.every(o => o.action === 'select' && has(o, 'valid_from is null'))).toBe(true);
+    // Las franjas solo se tocan por id o dentro de la versión base del destino
+    const slotOps = ops.filter(o => o.table === 'availability_version_slots');
+    expect(slotOps.every(o =>
+      o.action === 'insert'
+        ? o.payload.every((r: any) => ['base-b', 'base-c'].includes(r.version_id))
+        : o.filters.every(f => f.startsWith('id in old-slot') || ['version_id=base-b', 'version_id=base-c'].includes(f))
+    )).toBe(true);
+  });
+
+  test('si falla un destino a mitad, queda como estaba y los demás se copian', async () => {
+    copyDb = db({});
+    // Falla al escribir las franjas de la versión base de pro-b, después de haber escrito practitioner_availability
+    failOp = op => op.table === 'availability_version_slots' && op.action === 'insert' && op.payload[0].version_id === 'base-b';
+    const res = await copy(['pro-b', 'pro-c']);
+    expect(res).toEqual([
+      { practitionerId: 'pro-b', status: 'failed' },
+      { practitionerId: 'pro-c', status: 'copied' },
+    ]);
+    // pro-b: se quitan las franjas nuevas ya insertadas y no se borra ninguna de las anteriores
+    const legacyDeletes = deletes('practitioner_availability').map(o => o.filters[0]);
+    expect(legacyDeletes[0]).toBe('id in new-1,new-2');
+    expect(legacyDeletes.filter(f => f.includes('old-legacy'))).toHaveLength(1); // solo pro-c
+  });
+
+  test('si tampoco se puede deshacer, el destino se informa como «requiere revisión»', async () => {
+    copyDb = db({});
+    failOp = op =>
+      (op.table === 'availability_version_slots' && op.action === 'insert') ||
+      (op.table === 'practitioner_availability' && op.action === 'delete');
+    expect(await copy(['pro-b'])).toEqual([{ practitionerId: 'pro-b', status: 'needs_review' }]);
   });
 });

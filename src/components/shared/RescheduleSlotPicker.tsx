@@ -226,7 +226,7 @@ export const RescheduleSlotPicker = ({
           </p>
         </div>
         <p className="text-xs text-muted-foreground">
-          Podés seleccionar otro profesional arriba para ver su disponibilidad.
+          Puedes seleccionar otro profesional arriba para ver su disponibilidad.
         </p>
       </div>
     );

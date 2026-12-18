@@ -1,39 +1,39 @@
-import { Copy, Calendar, ArrowRight } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Copy, ShieldAlert } from 'lucide-react';
+import { CopyScheduleTool } from '@/components/availability/CopyScheduleTool';
+import { EmptyState } from '@/components/shared/EmptyState';
+import { useApp } from '@/contexts/AppContext';
 
 export const CopySchedule = () => {
+  const { state } = useApp();
+  const clinicId = state.currentClinicId;
+
+  // Misma regla que Disponibilidad: solo admin/dueño (o super_admin sin impersonar)
+  const canManage =
+    (state.userRole === 'super_admin' && !state.isImpersonatingRole) ||
+    state.userRole === 'admin_clinic' ||
+    state.userRole === 'tenant_owner';
+
   return (
-    <div className="p-6 space-y-6 pb-20 lg:pb-6">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Copy className="h-6 w-6 text-primary" />
-            Copiar Horarios
-          </h1>
-          <p className="text-muted-foreground">
-            Duplica horarios entre profesionales o períodos de tiempo
-          </p>
-        </div>
+    <div className="space-y-6 p-6 pb-20 lg:pb-6">
+      <div>
+        <h1 className="flex items-center gap-2 text-2xl font-bold">
+          <Copy className="h-6 w-6 text-primary" />
+          Copiar Horario
+        </h1>
+        <p className="text-muted-foreground">
+          Copia el horario semanal actual de un profesional a otros profesionales de la clínica.
+        </p>
       </div>
 
-      <Card className="text-center p-8">
-        <CardContent>
-          <div className="flex items-center justify-center gap-4 mb-4">
-            <Calendar className="h-8 w-8 text-muted-foreground" />
-            <ArrowRight className="h-6 w-6 text-muted-foreground" />
-            <Calendar className="h-8 w-8 text-muted-foreground" />
-          </div>
-          <CardTitle className="mb-2">Copia de Horarios</CardTitle>
-          <CardDescription className="mb-4">
-            Herramienta para duplicar configuraciones de horarios entre profesionales o semanas
-          </CardDescription>
-          <Button>
-            <Copy className="h-4 w-4 mr-2" />
-            Iniciar Copia
-          </Button>
-        </CardContent>
-      </Card>
+      {canManage && clinicId ? (
+        <CopyScheduleTool clinicId={clinicId} />
+      ) : (
+        <EmptyState
+          icon={<ShieldAlert className="h-12 w-12" />}
+          title="No tienes acceso a esta herramienta"
+          description="Solo la administración o el dueño de la clínica pueden copiar horarios entre profesionales."
+        />
+      )}
     </div>
   );
 };
