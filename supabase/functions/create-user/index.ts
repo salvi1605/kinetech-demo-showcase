@@ -85,7 +85,15 @@ serve(async (req) => {
     }
 
     // Obtener datos del request
-    const { email, password, fullName, roleId, clinicId } = await req.json()
+    const { email: rawEmail, password, fullName, roleId, clinicId } = await req.json()
+    // El email se guarda siempre en minúsculas, igual que el del acceso
+    const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : ''
+    if (!email) {
+      return new Response(
+        JSON.stringify({ error: 'El email es obligatorio' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
 
     // Enforce clinic-scoped admin check for non-super_admin role assignments
     if (roleId !== 'super_admin') {
@@ -164,7 +172,7 @@ serve(async (req) => {
         if (authError) {
           if (authError.message.includes('already been registered')) {
             const { data: authUsers } = await supabaseAdmin.auth.admin.listUsers()
-            const existingAuthUser = authUsers?.users?.find(u => u.email === email)
+            const existingAuthUser = authUsers?.users?.find(u => (u.email ?? '').toLowerCase() === email)
             if (existingAuthUser) {
               authUserId = existingAuthUser.id
               await supabaseAdmin
@@ -197,7 +205,7 @@ serve(async (req) => {
       if (authError) {
         if (authError.message.includes('already been registered')) {
           const { data: authUsers } = await supabaseAdmin.auth.admin.listUsers()
-          const existingAuthUser = authUsers?.users?.find(u => u.email === email)
+          const existingAuthUser = authUsers?.users?.find(u => (u.email ?? '').toLowerCase() === email)
           if (existingAuthUser) {
             authUserId = existingAuthUser.id
           } else {
@@ -216,21 +224,47 @@ serve(async (req) => {
         authUserId = authData.user.id
       }
 
-      const { data: newUser, error: insertError } = await supabaseAdmin
-        .from('users')
-        .insert({
-          auth_user_id: authUserId,
-          email,
-          full_name: fullName,
-        })
-        .select('id')
-        .single()
+      // Si esa cuenta de acceso ya tiene un perfil (con otro email guardado), se usa ese perfil:
+      // nunca se crea un segundo perfil para la misma cuenta ni se fusionan perfiles.
+      const { data: profileForAccount } = authUserId
+        ? await supabaseAdmin.from('users').select('id').eq('auth_user_id', authUserId).maybeSingle()
+        : { data: null }
 
-      if (insertError) {
-        console.error('Error creating user record')
-        throw insertError
+      if (profileForAccount) {
+        userId = profileForAccount.id
+
+        if (roleId !== 'super_admin') {
+          const { data: existingRoleForAccount } = await supabaseAdmin
+            .from('user_roles')
+            .select('id')
+            .eq('user_id', userId)
+            .eq('clinic_id', clinicId)
+            .maybeSingle()
+
+          if (existingRoleForAccount) {
+            return new Response(
+              JSON.stringify({ error: 'Este usuario ya tiene acceso a esta clínica' }),
+              { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            )
+          }
+        }
+      } else {
+        const { data: newUser, error: insertError } = await supabaseAdmin
+          .from('users')
+          .insert({
+            auth_user_id: authUserId,
+            email,
+            full_name: fullName,
+          })
+          .select('id')
+          .single()
+
+        if (insertError) {
+          console.error('Error creating user record')
+          throw insertError
+        }
+        userId = newUser.id
       }
-      userId = newUser.id
     }
 
     // Handle super_admin role assignment (global, no clinic_id)

@@ -142,21 +142,64 @@ serve(async (req) => {
       const denied = await assertCanManageTargetUser();
       if (denied) return denied;
 
-      const { error: updateError } = await supabaseAdmin
-        .from('users')
-        .update({ full_name: fullName, email: email })
-        .eq('id', userId);
+      // El email se guarda en minúsculas y el acceso se cambia primero: si el acceso no se puede
+      // actualizar, el perfil no se toca, para que nunca queden desfasados.
+      const newEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+      if (!newEmail) {
+        return new Response(JSON.stringify({ error: 'El email es obligatorio' }), {
+          status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
 
-      if (updateError) throw updateError;
-
-      const { data: targetUser } = await supabaseAdmin
+      const { data: targetUser, error: targetError } = await supabaseAdmin
         .from('users')
-        .select('auth_user_id')
+        .select('auth_user_id, email')
         .eq('id', userId)
         .single();
+      if (targetError || !targetUser) throw targetError ?? new Error('Usuario no encontrado');
 
-      if (targetUser?.auth_user_id) {
-        await supabaseAdmin.auth.admin.updateUserById(targetUser.auth_user_id, { email });
+      const previousEmail = (targetUser.email ?? '').trim().toLowerCase();
+      const emailChanged = newEmail !== previousEmail;
+
+      if (emailChanged) {
+        const { data: emailOwner } = await supabaseAdmin
+          .from('users')
+          .select('id')
+          .eq('email', newEmail)
+          .neq('id', userId)
+          .maybeSingle();
+        if (emailOwner) {
+          return new Response(JSON.stringify({ error: 'Ese email ya pertenece a otro usuario' }), {
+            status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
+
+        if (targetUser.auth_user_id) {
+          const { error: authEmailError } = await supabaseAdmin.auth.admin.updateUserById(
+            targetUser.auth_user_id,
+            { email: newEmail },
+          );
+          if (authEmailError) {
+            console.error('update-user: could not update login email');
+            return new Response(
+              JSON.stringify({ error: 'No se pudo cambiar el email de acceso. El perfil no se modificó.' }),
+              { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+            );
+          }
+        }
+      }
+
+      const { error: updateError } = await supabaseAdmin
+        .from('users')
+        .update({ full_name: fullName, email: newEmail })
+        .eq('id', userId);
+
+      if (updateError) {
+        // El perfil no se pudo guardar: se devuelve el acceso a su email anterior
+        if (emailChanged && targetUser.auth_user_id && previousEmail) {
+          await supabaseAdmin.auth.admin.updateUserById(targetUser.auth_user_id, { email: previousEmail });
+        }
+        throw updateError;
       }
 
       result.message = 'Perfil actualizado correctamente';

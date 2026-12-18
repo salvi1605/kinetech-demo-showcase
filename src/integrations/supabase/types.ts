@@ -1518,6 +1518,10 @@ export type Database = {
         Args: { p_appointment_ids: string[] }
         Returns: Json
       }
+      ensure_public_user: {
+        Args: { p_auth_user_id: string; p_email: string; p_full_name: string }
+        Returns: Json
+      }
       get_appointment_email_audit: {
         Args: {
           p_clinic_id?: string

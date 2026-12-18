@@ -52,14 +52,14 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({} as any));
     const fullNameFromBody = typeof body?.fullName === "string" ? body.fullName.trim() : "";
 
-    const email = user.email ?? "";
+    // El perfil se resuelve por la cuenta (auth_user_id), nunca por el email.
+    const email = (user.email ?? "").trim().toLowerCase();
+    // Solo se usa para completar un perfil nuevo o sin nombre: no pisa el nombre ya guardado.
     const fullName =
       fullNameFromBody ||
       (typeof (user.user_metadata as any)?.full_name === "string"
         ? String((user.user_metadata as any).full_name).trim()
-        : "") ||
-      email ||
-      "Usuario";
+        : "");
 
     if (!email) {
       return new Response(JSON.stringify({ error: "User email not available" }), {
@@ -68,27 +68,37 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { data: upsertedUser, error: upsertError } = await supabaseAdmin
-      .from("users")
-      .upsert(
-        {
-          email,
-          full_name: fullName,
-          auth_user_id: user.id,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "email" },
-      )
-      .select("id, full_name, email")
-      .single();
+    const { data: ensured, error: ensureError } = await supabaseAdmin.rpc("ensure_public_user", {
+      p_auth_user_id: user.id,
+      p_email: email,
+      p_full_name: fullName,
+    });
 
-    if (upsertError || !upsertedUser) {
-      console.error("ensure-public-user upsert error:", upsertError?.message);
+    const result = ensured as { status?: string; id?: string | null; email?: string; full_name?: string | null } | null;
+
+    if (ensureError || !result) {
+      console.error("ensure-public-user rpc error:", ensureError?.message);
       return new Response(JSON.stringify({ error: "Failed to ensure public user" }), {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
+    if (!result.id) {
+      // El email ya pertenece al perfil de otra cuenta: no se crea ni se fusiona nada.
+      console.error("ensure-public-user: email owned by another account, nothing changed");
+      return new Response(
+        JSON.stringify({ error: "Email already belongs to another profile", code: "email_owned_by_other_account" }),
+        { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    if (result.status === "email_conflict") {
+      // El perfil de esta cuenta sigue siendo usable; su email no se cambió porque otro perfil ya lo usa.
+      console.warn("ensure-public-user: profile email differs from login email and is taken by another profile");
+    }
+
+    const upsertedUser = { id: result.id, full_name: result.full_name, email: result.email };
 
     return new Response(
       JSON.stringify({ success: true, user: upsertedUser }),

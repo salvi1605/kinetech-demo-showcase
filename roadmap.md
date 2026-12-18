@@ -7,7 +7,7 @@
 - [ ] Horarios con vigencia (servidor): aplicar `.lovable/drafts/availability_resolver_migration.sql` RECIÉN AL PUBLICAR, junto con el resto de lo preparado, y solo con aprobación explícita del dueño (decisión del 18/12/2026). Aplicarla antes cambia ya las validaciones de reserva de producción y la app publicada no sincroniza la versión base. Hasta entonces el servidor sigue leyendo `practitioner_availability`.
 
 - [x] Login: Paso 1 (app en preview). El paso de perfil reintenta una vez y nunca cierra la sesión; pantalla «No pudimos preparar tu cuenta» con Reintentar/Cerrar sesión; email normalizado en el login. Pruebas automáticas y reproducción descartable en base local OK. Sin publicar.
-- [ ] Login: Paso 2 — aplicar la migración (perfil por cuenta, email en minúsculas) y desplegar ensure-public-user, create-user y update-user. Borrador en `.lovable/drafts/ensure_public_user_migration.sql`. Bloqueado: espera OK explícito (va directo a producción).
+- [x] Login: Paso 2 (18/12/2026, aprobado por el dueño) — migración aplicada (`drizzle/migrations/0008_ensure_public_user_by_account.sql`: perfil por cuenta, emails en minúsculas, vinculación sin distinguir mayúsculas) y funciones ensure-public-user, create-user y update-user desplegadas. Perfiles y roles idénticos antes y después (17 perfiles, 35 roles). Reversión escrita en `.lovable/drafts/ensure_public_user_rollback.sql`.
 - [ ] Login: reproducción real en Clínica Demo con usuario de email en mayúsculas. Bloqueado: después del Paso 2.
 - [ ] Login: Paso 3 — publicar la app. Bloqueado: OK del dueño.
 

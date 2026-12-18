@@ -1,7 +1,8 @@
--- DRAFT for Step 2 (NOT applied). Profiles are keyed by auth_user_id; emails stored lower-case.
--- Down: DROP FUNCTION public.ensure_public_user(uuid, text, text);
---       DROP TRIGGER trg_users_normalize_email ON public.users; DROP FUNCTION public.fn_normalize_user_email();
---       restore previous public.sync_auth_user() body (exact email match).
+-- Login, Paso 2 (aprobado por el dueño el 18/12/2026). Los perfiles se resuelven por auth_user_id
+-- y los emails de public.users se guardan en minúsculas. No toca roles ni RLS ni filas existentes.
+-- Reversión: .lovable/drafts/ensure_public_user_rollback.sql (restaura sync_auth_user con coincidencia
+-- exacta, elimina el trigger de minúsculas y la función ensure_public_user). Antes de revertir hay que
+-- volver a desplegar la versión anterior de la función del servidor ensure-public-user.
 
 CREATE OR REPLACE FUNCTION public.fn_normalize_user_email()
 RETURNS trigger
@@ -27,11 +28,18 @@ SET search_path TO 'public'
 AS $$
 BEGIN
   -- Link a pre-provisioned profile with the same email (case-insensitive)
+  -- A lo sumo un perfil: nunca puede fallar por duplicado y bloquear el alta de la cuenta
   UPDATE public.users
   SET auth_user_id = NEW.id,
       updated_at = now()
-  WHERE lower(email) = lower(NEW.email)
-    AND auth_user_id IS NULL;
+  WHERE id = (
+    SELECT u.id FROM public.users u
+    WHERE lower(u.email) = lower(NEW.email)
+      AND u.auth_user_id IS NULL
+    ORDER BY u.created_at, u.id
+    LIMIT 1
+  )
+  AND NOT EXISTS (SELECT 1 FROM public.users x WHERE x.auth_user_id = NEW.id);
   RETURN NEW;
 END;
 $$;
@@ -107,6 +115,11 @@ BEGIN
   RETURNING * INTO v_row;
   IF v_row.id IS NULL THEN
     SELECT * INTO v_row FROM public.users WHERE auth_user_id = p_auth_user_id;
+    IF v_row.id IS NULL THEN
+      -- Otro proceso tomó ese email en el mismo instante: no se crea ni se fusiona nada
+      RETURN jsonb_build_object('status', 'email_owned_by_other_account', 'id', NULL, 'email', v_email, 'full_name', NULL);
+    END IF;
+    RETURN jsonb_build_object('status', 'ok', 'id', v_row.id, 'email', v_row.email, 'full_name', v_row.full_name);
   END IF;
   RETURN jsonb_build_object('status', 'created', 'id', v_row.id, 'email', v_row.email, 'full_name', v_row.full_name);
 END;
