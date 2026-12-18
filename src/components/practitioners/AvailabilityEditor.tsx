@@ -25,6 +25,8 @@ interface AvailabilityEditorProps {
   value: AvailabilityDay[];
   onChange: (value: AvailabilityDay[]) => void;
   showCapacity?: boolean;
+  /** Prefijo para los id de los controles cuando hay más de un editor en pantalla. */
+  idPrefix?: string;
 }
 
 const DAY_LABELS: Record<DayKey, string> = {
@@ -37,7 +39,7 @@ const DAY_LABELS: Record<DayKey, string> = {
   dom: 'Domingo',
 };
 
-export function AvailabilityEditor({ value, onChange, showCapacity = false }: AvailabilityEditorProps) {
+export function AvailabilityEditor({ value, onChange, showCapacity = false, idPrefix = '' }: AvailabilityEditorProps) {
   const dayOrder: DayKey[] = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
 
   // Utilidades para formato 24H
@@ -154,14 +156,14 @@ export function AvailabilityEditor({ value, onChange, showCapacity = false }: Av
                 }
               }}
             >
-              <div className="flex items-start justify-between gap-4">
+              <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="flex items-center gap-3 min-w-[120px]">
                   <Checkbox
-                    id={`day-${d}`}
+                    id={`${idPrefix}day-${d}`}
                     checked={day.active}
                     onCheckedChange={ck => setDay(d, { active: !!ck })}
                   />
-                  <Label htmlFor={`day-${d}`} className="font-medium cursor-pointer">
+                  <Label htmlFor={`${idPrefix}day-${d}`} className="font-medium cursor-pointer">
                     {DAY_LABELS[d]}
                   </Label>
                   {showCapacity && day.active && (
@@ -184,7 +186,7 @@ export function AvailabilityEditor({ value, onChange, showCapacity = false }: Av
                   )}
                 </div>
 
-              <div className="flex-1 space-y-2">
+              <div className="min-w-0 flex-1 basis-full space-y-2 sm:basis-[19rem]">
                 {day.slots.length === 0 && (
                   <div className="text-sm text-muted-foreground italic">Sin horarios</div>
                 )}
@@ -198,7 +200,7 @@ export function AvailabilityEditor({ value, onChange, showCapacity = false }: Av
                 {day.slots.map((s, i) => {
                   const error = validateSlot(s);
                   return (
-                    <div key={i} className="flex items-center gap-2">
+                    <div key={i} className="flex flex-wrap items-center gap-2">
                       <TimePicker
                         value={s.from}
                         onChange={(time) => setSlot(d, i, { from: time })}

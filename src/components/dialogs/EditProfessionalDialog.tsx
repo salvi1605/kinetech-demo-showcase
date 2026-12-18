@@ -19,6 +19,7 @@ import { AvailabilityEditor, type AvailabilityDay, type DayKey } from '@/compone
 import { supabase } from '@/integrations/supabase/client';
 import { dbAvailabilityToEditor, dayKeyToNumber } from '@/utils/availabilityHelpers';
 import { Loader2 } from 'lucide-react';
+import { syncBaseVersionSlots } from '@/utils/availabilityVersionsStorage';
 import { useAvailableUsersForPractitioner } from '@/hooks/useAvailableUsersForPractitioner';
 
 const professionalSchema = z.object({
@@ -282,6 +283,13 @@ export const EditProfessionalDialog = ({ professional, onClose }: EditProfession
             console.error('Error updating availability:', availError);
           }
         }
+      }
+
+      // Mantener la versión base idéntica a la plantilla actual (no crítico si falla)
+      try {
+        await syncBaseVersionSlots(state.currentClinicId!, professional.id, availability);
+      } catch (syncError) {
+        console.error('Error syncing base availability version:', syncError);
       }
 
       // Actualizar tratamientos vinculados

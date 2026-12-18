@@ -1,5 +1,8 @@
 # Pendientes — solo preview
 
+- [x] Horarios con vigencia, Paso 2/4: sección «Cambios programados» en /availability (programar, editar, borrar con confirmación; validaciones de fechas, superposición y huecos; solo admin/dueño) y sincronización de la versión base al guardar la plantilla actual. Pruebas automáticas y revisión en navegador con datos simulados (escritorio y 360). Falta QA con sesión real en Clínica Demo. Solo preview, sin publicar.
+- [ ] Horarios con vigencia, Paso 3/4: leer la versión vigente en reserva, calendario y turnos afectados; excepciones ganan. Bloqueado: espera instrucciones del dueño.
+
 - [x] Login: Paso 1 (app en preview). El paso de perfil reintenta una vez y nunca cierra la sesión; pantalla «No pudimos preparar tu cuenta» con Reintentar/Cerrar sesión; email normalizado en el login. Pruebas automáticas y reproducción descartable en base local OK. Sin publicar.
 - [ ] Login: Paso 2 — aplicar la migración (perfil por cuenta, email en minúsculas) y desplegar ensure-public-user, create-user y update-user. Borrador en `.lovable/drafts/ensure_public_user_migration.sql`. Bloqueado: espera OK explícito (va directo a producción).
 - [ ] Login: reproducción real en Clínica Demo con usuario de email en mayúsculas. Bloqueado: después del Paso 2.

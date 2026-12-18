@@ -18,6 +18,7 @@ import { PROFESSIONAL_COLORS } from '@/constants/paletteProfessional';
 import { AvailabilityEditor, type AvailabilityDay, type DayKey } from '@/components/practitioners/AvailabilityEditor';
 import { supabase } from '@/integrations/supabase/client';
 import { Loader2 } from 'lucide-react';
+import { syncBaseVersionSlots } from '@/utils/availabilityVersionsStorage';
 import { useAvailableUsersForPractitioner } from '@/hooks/useAvailableUsersForPractitioner';
 
 const professionalSchema = z.object({
@@ -197,6 +198,15 @@ export const NewProfessionalDialog = ({ onClose }: NewProfessionalDialogProps) =
             console.error('Error inserting availability:', availError);
              // No es crítico, continuamos
           }
+        }
+      }
+
+      // Crear la versión base idéntica a la plantilla inicial (no crítico si falla)
+      if (activeDays.length > 0 && newPractitioner) {
+        try {
+          await syncBaseVersionSlots(state.currentClinicId!, newPractitioner.id, availability);
+        } catch (syncError) {
+          console.error('Error syncing base availability version:', syncError);
         }
       }
 

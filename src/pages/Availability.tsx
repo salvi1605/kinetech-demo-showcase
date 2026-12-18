@@ -10,7 +10,11 @@ import { useApp } from '@/contexts/AppContext';
 import { usePractitioners } from '@/hooks/usePractitioners';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
-import { dbAvailabilityToEditor, dayKeyToNumber, getActiveDaysSummary } from '@/utils/availabilityHelpers';
+import { dbAvailabilityToEditor, getActiveDaysSummary } from '@/utils/availabilityHelpers';
+import { validateWeeklyTemplate } from '@/utils/availabilityVersions';
+import { saveCurrentTemplate } from '@/utils/availabilityVersionsStorage';
+import { useAvailabilityVersions } from '@/hooks/useAvailabilityVersions';
+import { ScheduledChangesSection } from '@/components/availability/ScheduledChangesSection';
 
 type PractitionerAvailabilityMap = Record<string, AvailabilityDay[]>;
 
@@ -19,7 +23,20 @@ export const Availability = () => {
   const clinicId = state.currentClinicId;
   const { practitioners, loading: loadingPractitioners } = usePractitioners(clinicId);
 
+  // Misma regla que RoleGuard: solo admin/dueño (o super_admin sin impersonar) gestiona horarios
+  const canManage =
+    (state.userRole === 'super_admin' && !state.isImpersonatingRole) ||
+    state.userRole === 'admin_clinic' ||
+    state.userRole === 'tenant_owner';
+  const {
+    data: datedVersions = [],
+    isLoading: loadingVersions,
+    isError: versionsError,
+  } = useAvailabilityVersions(clinicId, canManage);
+
   const [availabilityMap, setAvailabilityMap] = useState<PractitionerAvailabilityMap>({});
+  // Plantilla guardada (sin ediciones pendientes): prellena los cambios programados
+  const [savedMap, setSavedMap] = useState<PractitionerAvailabilityMap>({});
   const [loadingAvailability, setLoadingAvailability] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
 
@@ -52,6 +69,7 @@ export const Availability = () => {
       });
 
       setAvailabilityMap(map);
+      setSavedMap(map);
     } catch (err) {
       console.error('Error fetching availability:', err);
       toast({ title: 'Error', description: 'No se pudo cargar la disponibilidad', variant: 'destructive' });
@@ -77,53 +95,26 @@ export const Availability = () => {
     const availability = availabilityMap[practitionerId];
     if (!availability) return;
 
-    // Validate
-    const activeDays = availability.filter(d => d.active);
-    for (const day of activeDays) {
-      for (const slot of day.slots) {
-        if (slot.from >= slot.to) {
-          toast({ title: 'Error de validación', description: 'La hora de fin debe ser posterior a la de inicio', variant: 'destructive' });
-          return;
-        }
-      }
-      for (let i = 0; i < day.slots.length; i++) {
-        for (let j = i + 1; j < day.slots.length; j++) {
-          const a = day.slots[i], b = day.slots[j];
-          if ((a.from < b.to && a.to > b.from) || (b.from < a.to && b.to > a.from)) {
-            toast({ title: 'Error de validación', description: 'Los horarios no deben superponerse', variant: 'destructive' });
-            return;
-          }
-        }
-      }
+    const validationError = validateWeeklyTemplate(availability);
+    if (validationError) {
+      toast({ title: 'Error de validación', description: validationError, variant: 'destructive' });
+      return;
     }
 
     setSavingId(practitionerId);
     try {
-      // Delete existing
-      await supabase
-        .from('practitioner_availability')
-        .delete()
-        .eq('practitioner_id', practitionerId);
+      const { baseSynced } = await saveCurrentTemplate(clinicId, practitionerId, availability);
+      setSavedMap(prev => ({ ...prev, [practitionerId]: availability }));
 
-      // Insert new
-      const rows = activeDays.flatMap(day =>
-        day.slots.map(slot => ({
-          clinic_id: clinicId,
-          practitioner_id: practitionerId,
-          weekday: dayKeyToNumber[day.day],
-          from_time: slot.from,
-          to_time: slot.to,
-          slot_minutes: 30,
-          capacity: day.capacity || 2,
-        }))
-      );
-
-      if (rows.length > 0) {
-        const { error } = await supabase.from('practitioner_availability').insert(rows);
-        if (error) throw error;
+      if (baseSynced) {
+        toast({ title: 'Disponibilidad guardada', description: 'Los horarios se actualizaron correctamente' });
+      } else {
+        toast({
+          title: 'Disponibilidad guardada con una advertencia',
+          description: 'Los horarios se guardaron, pero no se pudo actualizar su copia para los cambios programados. Vuelve a guardar para completarlo.',
+          variant: 'destructive',
+        });
       }
-
-      toast({ title: 'Disponibilidad guardada', description: 'Los horarios se actualizaron correctamente' });
     } catch (err: any) {
       console.error('Error saving availability:', err);
       toast({ title: 'Error', description: err.message || 'No se pudo guardar la disponibilidad', variant: 'destructive' });
@@ -185,6 +176,7 @@ export const Availability = () => {
                     value={avail}
                     onChange={(val) => handleChange(p.id, val)}
                     showCapacity
+                    idPrefix={`${p.id}-`}
                   />
                   <RoleGuard allowedRoles={['admin_clinic', 'tenant_owner']}>
                     <div className="mt-4 flex justify-end">
@@ -198,6 +190,18 @@ export const Availability = () => {
                       </Button>
                     </div>
                   </RoleGuard>
+                  {canManage && clinicId && (
+                    <ScheduledChangesSection
+                      clinicId={clinicId}
+                      practitionerId={p.id}
+                      practitionerName={p.name}
+                      currentTemplate={savedMap[p.id] || avail}
+                      versions={datedVersions.filter(v => v.practitionerId === p.id)}
+                      loading={loadingVersions}
+                      loadError={versionsError}
+                      createdBy={state.currentUserId || undefined}
+                    />
+                  )}
                 </AccordionContent>
               </AccordionItem>
             );
