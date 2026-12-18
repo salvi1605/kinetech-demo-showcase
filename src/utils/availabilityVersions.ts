@@ -133,6 +133,35 @@ export const validateVersionDates = (input: {
   return null;
 };
 
+/**
+ * Valida la fecha de fin de un horario que ya empezó a regir (lo único editable en ese caso):
+ * no puede quedar en el pasado y debe empalmar, sin hueco ni superposición, con el cambio siguiente.
+ */
+export const validateVersionEndDate = (input: {
+  id: string;
+  validFrom: string;
+  validUntil: string | null;
+  today: string;
+  others: VersionRange[];
+}): string | null => {
+  const { id, validFrom, validUntil, today } = input;
+
+  if (validUntil && validUntil < today) {
+    return '«Válido hasta» no puede ser una fecha pasada: elige hoy o una fecha posterior.';
+  }
+
+  const next = stillRelevant(input.others, today, id)
+    .filter(o => o.validFrom > validFrom)
+    .sort((a, b) => a.validFrom.localeCompare(b.validFrom))[0];
+  if (next) {
+    const expected = addDaysISO(next.validFrom, -1);
+    if (validUntil !== expected) {
+      return `El cambio siguiente empieza el ${formatDateEs(next.validFrom)}, así que este debe terminar el ${formatDateEs(expected)}.`;
+    }
+  }
+  return null;
+};
+
 /** Borrar un cambio que está entre otros dos dejaría un hueco de fechas. */
 export const validateVersionDeletion = (
   target: VersionRange,

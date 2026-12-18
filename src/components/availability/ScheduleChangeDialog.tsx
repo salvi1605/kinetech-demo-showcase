@@ -12,7 +12,10 @@ import { AvailabilityEditor, type AvailabilityDay } from '@/components/practitio
 import { cn } from '@/lib/utils';
 import { parseLocalDate, toISODate, todayISO } from '@/utils/dateUtils';
 import {
+  formatDateEs,
+  summarizeTemplate,
   validateVersionDates,
+  validateVersionEndDate,
   validateWeeklyTemplate,
   type VersionRange,
 } from '@/utils/availabilityVersions';
@@ -29,6 +32,11 @@ interface ScheduleChangeDialogProps {
   practitionerName: string;
   /** Si viene, se edita ese cambio; si no, se crea uno nuevo. */
   editingId?: string;
+  /**
+   * El horario ya empezó a regir: solo se puede poner o quitar su fecha de fin.
+   * La fecha de inicio y las horas quedan fijas (nada retroactivo).
+   */
+  endOnly?: boolean;
   initialValidFrom: string | null;
   initialValidUntil: string | null;
   initialDays: AvailabilityDay[];
@@ -109,6 +117,7 @@ export function ScheduleChangeDialog({
   onOpenChange,
   practitionerName,
   editingId,
+  endOnly = false,
   initialValidFrom,
   initialValidUntil,
   initialDays,
@@ -125,8 +134,10 @@ export function ScheduleChangeDialog({
 
   const handleSave = async () => {
     const validationError =
-      validateVersionDates({ id: editingId, validFrom, validUntil, today, others: otherVersions }) ||
-      validateWeeklyTemplate(days);
+      endOnly && editingId && validFrom
+        ? validateVersionEndDate({ id: editingId, validFrom, validUntil, today, others: otherVersions })
+        : validateVersionDates({ id: editingId, validFrom, validUntil, today, others: otherVersions }) ||
+          validateWeeklyTemplate(days);
     if (validationError) {
       setError(validationError);
       return;
@@ -138,7 +149,7 @@ export function ScheduleChangeDialog({
       onOpenChange(false);
     } catch (err: any) {
       console.error('Error saving scheduled availability change:', err);
-      setError('No se pudo guardar el cambio programado. Inténtalo de nuevo.');
+      setError('No se pudo guardar el cambio programado. Recarga la página e inténtalo de nuevo.');
     } finally {
       setSaving(false);
     }
@@ -148,39 +159,68 @@ export function ScheduleChangeDialog({
     <Dialog open={open} onOpenChange={next => !saving && onOpenChange(next)}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader className="min-w-0">
-          <DialogTitle>{editingId ? 'Editar cambio programado' : 'Programar cambio'}</DialogTitle>
+          <DialogTitle>
+            {endOnly ? 'Fecha de fin del horario' : editingId ? 'Editar cambio programado' : 'Programar cambio'}
+          </DialogTitle>
           <DialogDescription>
-            Horario de {practitionerName} que empezará a regir en la fecha que elijas. La plantilla actual no se
-            modifica.
+            {endOnly
+              ? `Este horario de ${practitionerName} ya empezó a regir: solo puedes ponerle o quitarle la fecha de fin. Su fecha de inicio y sus horas no se modifican.`
+              : `Horario de ${practitionerName} que empezará a regir en la fecha que elijas. La plantilla actual no se modifica.`}
           </DialogDescription>
         </DialogHeader>
 
         <div className="min-w-0 space-y-5">
           <div className="grid gap-4 sm:grid-cols-2">
-            <DateField
-              id="schedule-valid-from"
-              label="Válido desde"
-              value={validFrom}
-              onChange={setValidFrom}
-              isDisabled={date => toISODate(date) <= today}
-              placeholder="Elige una fecha"
-              hint="Solo fechas futuras, a partir de mañana."
-            />
+            {endOnly ? (
+              <div className="space-y-1.5">
+                <p className="text-sm font-medium leading-none">Válido desde</p>
+                <p className="flex h-11 items-center rounded-md border bg-muted px-3 text-sm">
+                  {validFrom ? formatDateEs(validFrom) : ''}
+                </p>
+                <p className="text-xs text-muted-foreground">Ya empezó a regir: no se puede cambiar.</p>
+              </div>
+            ) : (
+              <DateField
+                id="schedule-valid-from"
+                label="Válido desde"
+                value={validFrom}
+                onChange={setValidFrom}
+                isDisabled={date => toISODate(date) <= today}
+                placeholder="Elige una fecha"
+                hint="Solo fechas futuras, a partir de mañana."
+              />
+            )}
             <DateField
               id="schedule-valid-until"
               label="Válido hasta (opcional)"
               value={validUntil}
               onChange={setValidUntil}
-              isDisabled={date => toISODate(date) <= (validFrom && validFrom > today ? validFrom : today)}
+              isDisabled={date =>
+                endOnly
+                  ? toISODate(date) < today
+                  : toISODate(date) <= (validFrom && validFrom > today ? validFrom : today)
+              }
               placeholder="Sin fecha de fin"
               clearable
-              hint="Sin fecha de fin, el horario rige indefinidamente."
+              hint={
+                endOnly
+                  ? 'Desde hoy en adelante. Sin fecha de fin, el horario rige indefinidamente.'
+                  : 'Sin fecha de fin, el horario rige indefinidamente.'
+              }
             />
           </div>
 
           <div className="space-y-2">
             <h3 className="text-sm font-medium">Horario semanal</h3>
-            <AvailabilityEditor value={days} onChange={setDays} showCapacity idPrefix="schedule-change-" />
+            {endOnly ? (
+              <ul className="rounded-md border bg-muted p-3 text-sm text-muted-foreground">
+                {summarizeTemplate(days).map(line => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            ) : (
+              <AvailabilityEditor value={days} onChange={setDays} showCapacity idPrefix="schedule-change-" />
+            )}
           </div>
 
           {error && (
@@ -197,7 +237,7 @@ export function ScheduleChangeDialog({
           </Button>
           <Button type="button" onClick={handleSave} disabled={saving}>
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-            {editingId ? 'Guardar cambio' : 'Programar cambio'}
+            {endOnly ? 'Guardar fecha de fin' : editingId ? 'Guardar cambio' : 'Programar cambio'}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -79,10 +79,13 @@ export const RescheduleSlotPicker = ({
           .or(`practitioner_id.is.null,practitioner_id.eq.${practitionerId}`),
         // Horario vigente en esa fecha (versión fechada o plantilla base)
         fetchResolvedAvailability(clinicId, practitionerId, date)
-          .then(r => ({ data: r.daySlots.map(s => ({ from_time: s.from, to_time: s.to })) }))
+          .then(r => ({
+            data: r.daySlots.map(s => ({ from_time: s.from, to_time: s.to })),
+            configured: r.configured,
+          }))
           .catch(err => {
             console.error('Error resolving practitioner availability:', err);
-            return { data: [] as { from_time: string; to_time: string }[] };
+            return { data: [] as { from_time: string; to_time: string }[], configured: false };
           }),
         supabase
           .from('schedule_exceptions')
@@ -170,7 +173,9 @@ export const RescheduleSlotPicker = ({
       // Build slot info
       // Incluir siempre hasta el cierre de la clínica (inclusive, igual que la agenda);
       // más allá solo si el profesional atiende en ese rango.
-      const hasRanges = practitionerRanges.length > 0;
+      // Si rige un horario en esa fecha (aunque no tenga horas ese día), todo lo que queda fuera
+      // de sus franjas es «fuera de horario». Sin ningún horario cargado no se restringe.
+      const hasRanges = practitionerRanges.length > 0 || availRes.configured;
       const slotInfos: SlotInfo[] = timeList.filter((t) => t <= clinicEnd || t < effectiveEnd).map((time) => {
         const isOutOfHours = hasRanges && !practitionerRanges.some((r) => time >= r.from && time < r.to);
         const occupied = occupiedMap.get(time) || new Map<number, string>();

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { CalendarClock, CalendarX, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -21,6 +21,7 @@ import {
 import {
   createScheduledVersion,
   deleteScheduledVersion,
+  setScheduledVersionEnd,
   updateScheduledVersion,
 } from '@/utils/availabilityVersionsStorage';
 import { AFFECTED_APPOINTMENTS_KEY, loadAffectedAppointments } from '@/hooks/useAffectedAppointments';
@@ -40,7 +41,12 @@ interface ScheduledChangesSectionProps {
   createdBy?: string;
 }
 
-type DialogState = { mode: 'create' } | { mode: 'edit'; version: AvailabilityVersion } | null;
+type DialogState =
+  | { mode: 'create' }
+  | { mode: 'edit'; version: AvailabilityVersion }
+  // Horario que ya empezó a regir: solo se le puede poner o quitar la fecha de fin
+  | { mode: 'end'; version: AvailabilityVersion }
+  | null;
 
 export function ScheduledChangesSection({
   clinicId,
@@ -79,7 +85,15 @@ export function ScheduledChangesSection({
   };
 
   const handleSubmit = async (values: ScheduleChangeValues) => {
-    if (dialog?.mode === 'edit') {
+    if (dialog?.mode === 'end') {
+      await setScheduledVersionEnd({ id: dialog.version.id, clinicId, validUntil: values.validUntil });
+      toast({
+        title: 'Fecha de fin guardada',
+        description: values.validUntil
+          ? `Este horario regirá hasta el ${formatDateEs(values.validUntil)} inclusive. No se movió ni se canceló ningún turno.`
+          : 'Este horario vuelve a regir sin fecha de fin.',
+      });
+    } else if (dialog?.mode === 'edit') {
       await updateScheduledVersion({ id: dialog.version.id, clinicId, ...values });
       const notice = await affectedNotice(values);
       toast({ title: 'Cambio programado actualizado', description: `Regirá desde el ${formatDateEs(values.validFrom)}.${notice}` });
@@ -170,8 +184,13 @@ export function ScheduledChangesSection({
                       ))}
                     </ul>
                   </div>
-                  <div className="flex shrink-0 gap-2">
-                    {!started && (
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    {started ? (
+                      <Button type="button" variant="outline" className="h-11" onClick={() => setDialog({ mode: 'end', version: v })}>
+                        <CalendarX className="mr-2 h-4 w-4" />
+                        Fecha de fin
+                      </Button>
+                    ) : (
                       <Button type="button" variant="outline" className="h-11" onClick={() => setDialog({ mode: 'edit', version: v })}>
                         <Pencil className="mr-2 h-4 w-4" />
                         Editar
@@ -208,10 +227,11 @@ export function ScheduledChangesSection({
           open
           onOpenChange={open => !open && setDialog(null)}
           practitionerName={practitionerName}
-          editingId={dialog.mode === 'edit' ? dialog.version.id : undefined}
-          initialValidFrom={dialog.mode === 'edit' ? dialog.version.validFrom : null}
-          initialValidUntil={dialog.mode === 'edit' ? dialog.version.validUntil : null}
-          initialDays={dialog.mode === 'edit' ? dialog.version.days : currentTemplate}
+          editingId={dialog.mode === 'create' ? undefined : dialog.version.id}
+          endOnly={dialog.mode === 'end'}
+          initialValidFrom={dialog.mode === 'create' ? null : dialog.version.validFrom}
+          initialValidUntil={dialog.mode === 'create' ? null : dialog.version.validUntil}
+          initialDays={dialog.mode === 'create' ? currentTemplate : dialog.version.days}
           otherVersions={versions}
           onSubmit={handleSubmit}
         />

@@ -143,6 +143,8 @@ export const createScheduledVersion = async (input: {
   }
 };
 
+const VERSION_NOT_UPDATED = 'No se encontró el cambio programado o no tienes permiso para modificarlo.';
+
 export const updateScheduledVersion = async (input: {
   id: string;
   clinicId: string;
@@ -150,7 +152,7 @@ export const updateScheduledVersion = async (input: {
   validUntil: string | null;
   days: AvailabilityDay[];
 }) => {
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from('availability_versions')
     .update({
       valid_from: input.validFrom,
@@ -159,10 +161,34 @@ export const updateScheduledVersion = async (input: {
     })
     .eq('id', input.id)
     .eq('clinic_id', input.clinicId)
-    .not('valid_from', 'is', null);
+    .not('valid_from', 'is', null)
+    .select('id');
   if (error) throw error;
+  // Si no se actualizó ninguna fila (no es un cambio fechado de esta clínica o no hay permiso),
+  // no se tocan las franjas: así nunca se alcanza la versión base.
+  if (!updated || updated.length === 0) throw new Error(VERSION_NOT_UPDATED);
 
   await replaceVersionSlots(input.id, input.days);
+};
+
+/**
+ * Pone o quita la fecha de fin de un cambio programado, sin tocar su fecha de inicio ni sus horas.
+ * Es lo único que se puede cambiar en un horario que ya empezó a regir.
+ */
+export const setScheduledVersionEnd = async (input: {
+  id: string;
+  clinicId: string;
+  validUntil: string | null;
+}) => {
+  const { data: updated, error } = await supabase
+    .from('availability_versions')
+    .update({ valid_until: input.validUntil, updated_at: new Date().toISOString() })
+    .eq('id', input.id)
+    .eq('clinic_id', input.clinicId)
+    .not('valid_from', 'is', null)
+    .select('id');
+  if (error) throw error;
+  if (!updated || updated.length === 0) throw new Error(VERSION_NOT_UPDATED);
 };
 
 /** Borra un cambio programado; sus franjas se eliminan en cascada. Nunca borra la versión base. */

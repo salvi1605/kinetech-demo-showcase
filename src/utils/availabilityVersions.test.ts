@@ -5,6 +5,7 @@ import {
   summarizeTemplate,
   validateVersionDates,
   validateVersionDeletion,
+  validateVersionEndDate,
   validateWeeklyTemplate,
 } from './availabilityVersions';
 
@@ -94,6 +95,37 @@ describe('validateVersionDeletion', () => {
   test('permite borrar el primero y el último', () => {
     expect(validateVersionDeletion(a, [a, b, c], today)).toBeNull();
     expect(validateVersionDeletion(c, [a, b, c], today)).toBeNull();
+  });
+});
+
+describe('horario que ya empezó a regir: solo fecha de fin', () => {
+  // hoy = 2026-12-18; el cambio empezó el 01/12/2026 y no tiene fecha de fin
+  const started = { id: 's', validFrom: '2026-12-01', validUntil: null };
+  const end = (validUntil: string | null, others: any[] = [started]) =>
+    validateVersionEndDate({ id: 's', validFrom: started.validFrom, validUntil, today, others });
+
+  test('mientras no tenga fecha de fin, no se puede programar un cambio posterior', () => {
+    const err = validateVersionDates({ validFrom: '2027-01-10', validUntil: null, today, others: [started] });
+    expect(err).toContain('«Válido hasta» 09/01/2027');
+  });
+  test('con fecha de fin el día anterior, el cambio posterior se puede programar', () => {
+    expect(end('2027-01-09')).toBeNull();
+    const closed = { ...started, validUntil: '2027-01-09' };
+    expect(validateVersionDates({ validFrom: '2027-01-10', validUntil: null, today, others: [closed] })).toBeNull();
+  });
+  test('la fecha de fin puede ser hoy, pero no una fecha pasada', () => {
+    expect(end(today)).toBeNull();
+    expect(end('2026-12-17')).toContain('fecha pasada');
+  });
+  test('se puede quitar la fecha de fin si no hay un cambio posterior', () => {
+    expect(end(null)).toBeNull();
+  });
+  test('con un cambio posterior, debe terminar exactamente el día anterior', () => {
+    const next = { id: 'n', validFrom: '2027-01-10', validUntil: null };
+    expect(end('2027-01-09', [started, next])).toBeNull();
+    expect(end('2027-01-05', [started, next])).toContain('09/01/2027');
+    expect(end('2027-01-15', [started, next])).toContain('09/01/2027');
+    expect(end(null, [started, next])).toContain('09/01/2027');
   });
 });
 

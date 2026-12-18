@@ -1,5 +1,16 @@
--- BORRADOR, SIN APLICAR. Paso 3/4: resolutor de horarios por fecha en el servidor.
--- Aplicar junto con la publicación de la app (la app publicada hoy no sincroniza la versión base).
+-- ============================================================================================
+-- BORRADOR, SIN APLICAR. NO APLICAR SIN LA APROBACIÓN EXPLÍCITA DEL DUEÑO.
+-- Paso 3/4: resolutor de horarios por fecha en el servidor.
+--
+-- DECISIÓN DEL DUEÑO (18/12/2026, Paso 4/4): esta migración se aplica RECIÉN AL PUBLICAR,
+-- junto con el resto de lo que esté preparado, y nunca antes. Motivos:
+--   1. La base es una sola para preview y producción: aplicarla antes cambia de inmediato las
+--      validaciones de reserva de producción (turno nuevo, creación masiva, edición y reprogramación).
+--   2. La app publicada todavía no sincroniza la versión base: si alguien edita un horario desde
+--      producción antes de publicar, el servidor validaría contra una versión base desactualizada.
+-- Hasta entonces, validate_and_create_appointment y validate_and_update_appointment siguen leyendo
+-- practitioner_availability.
+-- ============================================================================================
 -- Reversión: volver a crear validate_and_create_appointment y validate_and_update_appointment con su
 -- definición anterior (leían practitioner_availability) y eliminar las tres funciones nuevas.
 

@@ -353,6 +353,30 @@ ${format(new Date(), 'dd/MM/yyyy HH:mm')}
       return; // Impedir persistencia
     }
     
+    // Al cambiar fecha, hora o profesional, la hora debe caer dentro del horario vigente
+    // del profesional en esa fecha (versión fechada o plantilla base, más horarios especiales).
+    const movesAppointment =
+      data.date !== appointmentDateISO ||
+      data.startTime.substring(0, 5) !== (appointment.startTime || '').substring(0, 5) ||
+      data.practitionerId !== appointment.practitionerId;
+    if (movesAppointment && state.currentClinicId) {
+      const availability = await checkPractitionerAvailability({
+        practitionerId: data.practitionerId,
+        date: data.date,
+        startTime: data.startTime,
+        clinicId: state.currentClinicId,
+      });
+      if (!availability.available) {
+        const practitionerName = state.practitioners.find(p => p.id === data.practitionerId)?.name || 'El profesional';
+        toast({
+          title: "Fuera de horario",
+          description: `${practitionerName}: ${availability.message}`,
+          variant: "destructive",
+        });
+        return;
+      }
+    }
+
     // Usar RPC atómico: validación + update en 1 round-trip
     try {
       const result: RpcUpdateResult = await updateAppointmentRpc(appointment.id, {
