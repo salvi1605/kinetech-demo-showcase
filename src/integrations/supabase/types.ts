@@ -23,6 +23,7 @@ export type Database = {
           new_status: Database["public"]["Enums"]["appointment_status"] | null
           old_status: Database["public"]["Enums"]["appointment_status"] | null
         }
+        ComputedFields: never
         Insert: {
           appointment_id: string
           changed_at?: string | null
@@ -76,6 +77,7 @@ export type Database = {
           updated_at: string | null
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           clinic_id: string
           created_at?: string | null
@@ -170,6 +172,7 @@ export type Database = {
           payload: Json | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           clinic_id?: string | null
@@ -224,6 +227,7 @@ export type Database = {
           workday_end: string | null
           workday_start: string | null
         }
+        ComputedFields: never
         Insert: {
           allow_professional_self_block?: boolean | null
           auto_mark_no_show?: boolean
@@ -276,6 +280,7 @@ export type Database = {
           id: string
           note_id: string
         }
+        ComputedFields: never
         Insert: {
           body?: string
           change_reason?: string | null
@@ -326,6 +331,7 @@ export type Database = {
           timezone: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           appointment_instructions?: string | null
@@ -366,6 +372,7 @@ export type Database = {
           message: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           clinic?: string | null
           created_at?: string
@@ -397,6 +404,7 @@ export type Database = {
           status: string
           template_name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           error_message?: string | null
@@ -429,6 +437,7 @@ export type Database = {
           transactional_email_ttl_minutes: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           auth_email_ttl_minutes?: number
           batch_size?: number
@@ -457,6 +466,7 @@ export type Database = {
           token: string
           used_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -482,6 +492,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           clinic_id?: string | null
           country_code?: string | null
@@ -528,6 +539,7 @@ export type Database = {
           treatment_type: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           appointment_id?: string | null
           body: string
@@ -616,6 +628,7 @@ export type Database = {
           name: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           clinic_id: string
           created_at?: string | null
@@ -660,6 +673,7 @@ export type Database = {
           value_number: number | null
           value_text: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           field_id: string
@@ -710,6 +724,7 @@ export type Database = {
           uploaded_at: string | null
           uploaded_by: string | null
         }
+        ComputedFields: never
         Insert: {
           clinic_id: string
           description?: string | null
@@ -765,6 +780,7 @@ export type Database = {
           label: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           clinic_id: string
           code: string
@@ -803,6 +819,7 @@ export type Database = {
           id: string
           patient_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           details?: string | null
@@ -863,6 +880,7 @@ export type Database = {
           sesiones_autorizadas: number | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           clinic_id: string
           contact_auth_email?: boolean | null
@@ -942,6 +960,7 @@ export type Database = {
           updated_at: string | null
           weekday: number
         }
+        ComputedFields: never
         Insert: {
           capacity?: number | null
           clinic_id: string
@@ -991,6 +1010,7 @@ export type Database = {
           practitioner_id: string
           treatment_type_id: string
         }
+        ComputedFields: never
         Insert: {
           clinic_id: string
           created_at?: string | null
@@ -1046,6 +1066,7 @@ export type Database = {
           updated_at: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           clinic_id: string
           color?: string | null
@@ -1100,6 +1121,7 @@ export type Database = {
           description: string | null
           id: string
         }
+        ComputedFields: never
         Insert: {
           description?: string | null
           id: string
@@ -1124,6 +1146,7 @@ export type Database = {
           type: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           clinic_id: string
           created_at?: string | null
@@ -1182,6 +1205,7 @@ export type Database = {
           metadata: Json | null
           reason: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -1211,6 +1235,7 @@ export type Database = {
           name: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           clinic_id: string
           color?: string | null
@@ -1255,6 +1280,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           compact_view?: boolean
           created_at?: string
@@ -1284,6 +1310,7 @@ export type Database = {
           role_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean | null
           clinic_id?: string | null
@@ -1336,6 +1363,7 @@ export type Database = {
           phone: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           auth_user_id?: string | null
           created_at?: string | null
@@ -1369,7 +1397,10 @@ export type Database = {
         Args: { _clinic_id: string }
         Returns: undefined
       }
-      auto_mark_no_show: { Args: never; Returns: undefined }
+      auto_mark_no_show: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       can_view_user: { Args: { target_user_id: string }; Returns: boolean }
       create_clinic_onboarding: {
         Args: {
@@ -1380,8 +1411,14 @@ export type Database = {
         }
         Returns: string
       }
-      current_auth_user_id: { Args: never; Returns: string }
-      current_practitioner_id: { Args: never; Returns: string }
+      current_auth_user_id: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      current_practitioner_id: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       delete_appointments_batch: {
         Args: { p_appointment_ids: string[] }
         Returns: Json
@@ -1429,12 +1466,15 @@ export type Database = {
         Args: { _clinic_id: string }
         Returns: string
       }
-      get_platform_staff_user_ids: { Args: never; Returns: string[] }
+      get_platform_staff_user_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       is_admin_clinic: { Args: { target_clinic_id: string }; Returns: boolean }
       is_health_pro: { Args: { target_clinic_id: string }; Returns: boolean }
       is_receptionist: { Args: { target_clinic_id: string }; Returns: boolean }
-      is_super_admin: { Args: never; Returns: boolean }
-      is_tenant_owner: { Args: never; Returns: boolean }
+      is_super_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_tenant_owner: { Args: Record<PropertyKey, never>; Returns: boolean }
       log_appointment_email_sent: {
         Args: {
           p_appointment_id: string
