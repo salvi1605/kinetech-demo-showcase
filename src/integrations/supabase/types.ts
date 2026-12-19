@@ -415,6 +415,7 @@ export type Database = {
         Row: {
           address: string | null
           appointment_instructions: string | null
+          contact_email: string | null
           contact_phone: string | null
           country_code: string | null
           created_at: string | null
@@ -430,6 +431,7 @@ export type Database = {
         Insert: {
           address?: string | null
           appointment_instructions?: string | null
+          contact_email?: string | null
           contact_phone?: string | null
           country_code?: string | null
           created_at?: string | null
@@ -444,6 +446,7 @@ export type Database = {
         Update: {
           address?: string | null
           appointment_instructions?: string | null
+          contact_email?: string | null
           contact_phone?: string | null
           country_code?: string | null
           created_at?: string | null

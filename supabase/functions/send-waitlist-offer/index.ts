@@ -5,6 +5,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
 import { z } from 'npm:zod@3.23.8'
 import { TEMPLATES } from '../_shared/transactional-email-templates/registry.ts'
+import { EMAIL_RE, resolveReplyTo } from './replyTo.ts'
 
 // Correo de oferta de la lista de espera. Envío MANUAL: solo lo dispara una persona del
 // equipo al apretar «Ofrecer». Recibe únicamente el id de la oferta: destinatario, clínica
@@ -13,7 +14,6 @@ const SITE_NAME = 'agendixpro'
 const SENDER_DOMAIN = 'notify.agendixpro.app'
 const FROM_DOMAIN = 'agendixpro.app'
 const TEMPLATE_NAME = 'waitlist-offer'
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 const BodySchema = z.object({ offerId: z.string().uuid() })
 
@@ -104,7 +104,7 @@ Deno.serve(async (req) => {
       .eq('id', offer.entry_id)
       .eq('clinic_id', offer.clinic_id)
       .maybeSingle(),
-    admin.from('clinics').select('name, contact_phone, timezone').eq('id', offer.clinic_id).maybeSingle(),
+    admin.from('clinics').select('name, contact_phone, contact_email, timezone').eq('id', offer.clinic_id).maybeSingle(),
     admin.from('practitioners').select('display_name').eq('id', offer.practitioner_id).eq('clinic_id', offer.clinic_id).maybeSingle(),
     offer.treatment_type_id
       ? admin.from('treatment_types').select('name').eq('id', offer.treatment_type_id).eq('clinic_id', offer.clinic_id).maybeSingle()
@@ -148,8 +148,8 @@ Deno.serve(async (req) => {
   const text = await renderAsync(element, { plainText: true })
   const subject = typeof template.subject === 'function' ? template.subject(templateData) : template.subject
   const fromLabel = clinicName.replace(/[\r\n<>"]/g, '').slice(0, 80)
-  // La respuesta del paciente llega a quien hizo la oferta (la clínica no tiene un email propio cargado).
-  const replyTo = EMAIL_RE.test(staffRes.data.email || '') ? staffRes.data.email : undefined
+  // La respuesta del paciente llega a la casilla de la clínica; si no la cargó, a quien hizo la oferta.
+  const { replyTo, source: replyToSource } = resolveReplyTo(clinic.contact_email, staffRes.data.email)
 
   const logRow = async (status: 'sent' | 'suppressed' | 'failed', error_message?: string) => {
     const { error } = await admin.from('email_send_log').insert({
@@ -158,7 +158,7 @@ Deno.serve(async (req) => {
       recipient_email: recipient,
       status,
       error_message: error_message ?? null,
-      metadata: { offer_id: offer.id, clinic_id: offer.clinic_id },
+      metadata: { offer_id: offer.id, clinic_id: offer.clinic_id, reply_to_source: replyToSource },
     })
     if (error) console.error('Failed to write email_send_log', { code: error.code })
   }

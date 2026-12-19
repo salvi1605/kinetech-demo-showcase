@@ -99,6 +99,13 @@
       "when": 1797659198212,
       "tag": "0013_validate_and_update_appointment_tuteo",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797659455129,
+      "tag": "0014_clinics_contact_email",
+      "breakpoints": true
     }
   ]
 }

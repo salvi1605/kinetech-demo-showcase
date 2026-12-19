@@ -12,7 +12,9 @@ import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
-import { Loader2 } from 'lucide-react';
+import { Loader2, MailWarning } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { clinicContactEmailSchema, normalizeClinicContactEmail } from '@/utils/clinicContactEmail';
 import { TimePicker } from '@/components/shared/TimePicker';
 
 const editClinicSchema = z.object({
@@ -24,6 +26,7 @@ const editClinicSchema = z.object({
   is_active: z.boolean(),
   address: z.string().max(300).optional().or(z.literal('')),
   contact_phone: z.string().max(50).optional().or(z.literal('')),
+  contact_email: clinicContactEmailSchema,
   appointment_instructions: z.string().max(1000).optional().or(z.literal('')),
   min_slot_minutes: z.number().min(15).max(60),
   sub_slots_per_block: z.number().min(1, 'Mínimo 1').max(10, 'Máximo 10'),
@@ -49,6 +52,7 @@ interface Clinic {
   is_active: boolean | null;
   address?: string | null;
   contact_phone?: string | null;
+  contact_email?: string | null;
   appointment_instructions?: string | null;
 }
 
@@ -125,6 +129,7 @@ export function EditClinicForm({ clinic, settings, onSuccess }: EditClinicFormPr
       is_active: clinic.is_active ?? true,
       address: clinic.address || '',
       contact_phone: clinic.contact_phone || '',
+      contact_email: clinic.contact_email || '',
       appointment_instructions: clinic.appointment_instructions || '',
       min_slot_minutes: settings?.min_slot_minutes || 30,
       sub_slots_per_block: settings?.sub_slots_per_block ?? 5,
@@ -159,6 +164,7 @@ export function EditClinicForm({ clinic, settings, onSuccess }: EditClinicFormPr
           is_active: data.is_active,
           address: data.address?.trim() || null,
           contact_phone: data.contact_phone?.trim() || null,
+          contact_email: normalizeClinicContactEmail(data.contact_email),
           appointment_instructions: data.appointment_instructions?.trim() || null,
           updated_at: new Date().toISOString(),
         })
@@ -382,6 +388,40 @@ export function EditClinicForm({ clinic, settings, onSuccess }: EditClinicFormPr
                 </FormItem>
               )}
             />
+
+            <FormField
+              control={form.control}
+              name="contact_email"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Email de la clínica</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="email"
+                      inputMode="email"
+                      autoComplete="off"
+                      placeholder="recepcion@tuclinica.com"
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    Aquí llegan las respuestas de los pacientes a las ofertas de la lista de espera.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            {!clinic.contact_email && (
+              <Alert className="border-warning/50 bg-warning/10" data-testid="clinic-email-missing">
+                <MailWarning className="h-4 w-4" />
+                <AlertTitle>Falta el email de la clínica</AlertTitle>
+                <AlertDescription>
+                  Carga el email de la clínica para recibir ahí las respuestas a las ofertas de la lista de
+                  espera. Mientras esté vacío, cada respuesta llega al email personal de quien hizo la oferta.
+                </AlertDescription>
+              </Alert>
+            )}
 
             <FormField
               control={form.control}
