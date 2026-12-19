@@ -383,7 +383,7 @@ export const SendAppointmentInfoDialog = ({
             )}
             {effectiveIsSuperAdmin && (
               <p className="text-[11px] text-muted-foreground">
-                (Como super admin, podés enviar a un correo de prueba sin afectar al paciente.)
+                (Como super admin, puedes enviar a un correo de prueba sin afectar al paciente.)
               </p>
             )}
           </div>

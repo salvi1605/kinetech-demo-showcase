@@ -1,5 +1,8 @@
 # Pendientes — solo preview
 
+- [x] Correo: cambiar únicamente los dos «podés enviar» por «puedes enviar» en los diálogos de información y próximos turnos. Solo preview, sin publicar.
+- [ ] Video demo puntual aprobado: 20 segundos, agenda del día → nuevo turno → Asistió; pantallas del proyecto con datos ficticios, sin música ni narración. Entregar archivo y consumo registrado; no generar videos adicionales.
+
 - [x] Horarios con vigencia, Paso 2/4: sección «Cambios programados» en /availability (programar, editar, borrar con confirmación; validaciones de fechas, superposición y huecos; solo admin/dueño) y sincronización de la versión base al guardar la plantilla actual. Pruebas automáticas y revisión en navegador con datos simulados (escritorio y 360). Falta QA con sesión real en Clínica Demo. Solo preview, sin publicar.
 - [x] Horarios con vigencia, Paso 3/4 (app): resolutor único por fecha conectado en reprogramación, validación al editar turno, reportes Operativo y Productividad, plantilla de /availability y diálogo Editar profesional; turnos afectados (conteo, listado y aviso al guardar). Pruebas y navegador con datos simulados. Solo preview, sin publicar.
 - [x] Copiar Horario (/copy-schedule): copia el horario base de un profesional a uno o varios destinos (versión base + `practitioner_availability`), con confirmación, bloqueo si el origen no tiene horario y reporte por destino; no lee ni modifica cambios programados. Solo admin/dueño. Pruebas y navegador con datos simulados. Falta QA con sesión real en Clínica Demo. Solo preview, sin publicar.
