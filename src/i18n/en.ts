@@ -242,7 +242,7 @@ export const en: Translations = {
       setupTitle: "Implementation & onboarding",
       setupPrice: "From USD 250",
       setupOneTime: "(one-time payment)",
-      setupBreakdown: "USD 250 base + USD 150 per additional location + USD 25 per additional professional.",
+      setupBreakdown: "USD 250 base + USD 150 per additional location + USD 30 per additional professional.",
       setupItems: [
         "Custom implementation",
         "Guided onboarding for your team",
@@ -315,7 +315,7 @@ export const en: Translations = {
       { q: "Do I need to install anything?", a: "No. AgendixPro runs in the browser on computer, tablet or phone. You only need an internet connection." },
       { q: "Is it suitable for my clinic or practice?", a: "Yes. It's built for physiotherapy clinics, rehabilitation centers and practitioners who work by appointment, with one or several practitioners." },
       { q: "Is my data and my patients' data secure?", a: "Each user signs in with their own account and role, and only sees their clinic's information. Data is backed up automatically." },
-      { q: "How much does it cost?", a: "The monthly plan is USD 250 and includes support and updates. Initial implementation is from USD 250 (one-time): USD 250 base + USD 150 per additional location + USD 25 per additional professional." },
+      { q: "How much does it cost?", a: "The monthly plan is USD 250 and includes support and updates. Initial implementation is from USD 250 (one-time): USD 250 base + USD 150 per additional location + USD 30 per additional professional." },
       { q: "How long does it take to get started?", a: "It depends on the clinic's size. We set up practitioners and hours with your team and support you during the first days." },
       { q: "Do you offer support?", a: "Yes. The service includes support for questions, maintenance and adjustments to your clinic's needs." },
     ],
@@ -376,7 +376,7 @@ export const en: Translations = {
     s3body: "AgendixPro offers monthly subscription plans. The prices in effect at the time of contracting are:",
     s3items: [
       "Early Adopters Plan: USD 250 per month, including up to 6 professionals with an active schedule, plus USD 30 per month for each additional professional with an active schedule. A \"professional with an active schedule\" is any person who has an enabled schedule on the platform during the billed month, regardless of profession or workload; the volume of appointments does not change the count. In clinics with several locations, professionals are counted across all locations.",
-      "One-time implementation fee: from USD 250, calculated as a USD 250 base (one location and up to 6 professionals), plus USD 150 for each additional location and USD 25 for each additional professional. The exact scope is defined at the time of contracting.",
+      "One-time implementation fee: from USD 250, calculated as a USD 250 base (one location and up to 6 professionals), plus USD 150 for each additional location and USD 30 for each additional professional. The exact scope is defined at the time of contracting.",
       "FOUNDER PLAN: USD 120 per month (limited offer for clinics in early adoption stage).",
       "All prices are expressed in US dollars (USD).",
       "Billing is monthly and recurring. The subscription renews automatically unless previously cancelled.",

@@ -240,7 +240,7 @@ export const es = {
       setupTitle: "Implementación y onboarding",
       setupPrice: "Desde USD 250",
       setupOneTime: "(pago único)",
-      setupBreakdown: "USD 250 base + USD 150 por sede adicional + USD 25 por profesional adicional.",
+      setupBreakdown: "USD 250 base + USD 150 por sede adicional + USD 30 por profesional adicional.",
       setupItems: [
         "Implementación personalizada",
         "Onboarding guiado para tu equipo",
@@ -313,7 +313,7 @@ export const es = {
       { q: "¿Tengo que instalar algo?", a: "No. AgendixPro funciona desde el navegador en computadora, tablet o celular. Solo necesitas conexión a internet." },
       { q: "¿Sirve para mi clínica o consultorio?", a: "Sí. Está pensado para clínicas de kinesiología, centros de rehabilitación y profesionales que trabajan con agenda por turnos, con uno o varios profesionales." },
       { q: "¿Mis datos y los de mis pacientes están seguros?", a: "Cada usuario entra con su cuenta y su rol, y solo ve la información de su clínica. Los datos se respaldan automáticamente." },
-      { q: "¿Cuánto cuesta?", a: "El plan mensual es de USD 250 e incluye soporte y actualizaciones. La implementación inicial es desde USD 250 (pago único): USD 250 base + USD 150 por sede adicional + USD 25 por profesional adicional." },
+      { q: "¿Cuánto cuesta?", a: "El plan mensual es de USD 250 e incluye soporte y actualizaciones. La implementación inicial es desde USD 250 (pago único): USD 250 base + USD 150 por sede adicional + USD 30 por profesional adicional." },
       { q: "¿Cuánto tarda empezar a usarlo?", a: "Depende del tamaño de la clínica. Configuramos profesionales y horarios con tu equipo y los acompañamos en los primeros días de uso." },
       { q: "¿Tienen soporte?", a: "Sí. El servicio incluye soporte para resolver dudas, mantenimiento y ajustes según las necesidades de la clínica." },
     ],
@@ -374,7 +374,7 @@ export const es = {
     s3body: "AgendixPro ofrece planes de suscripción mensual. Los precios vigentes al momento de la contratación son:",
     s3items: [
       "Plan Primeros Clientes: USD 250 por mes, que incluye hasta 6 profesionales con agenda activa, más USD 30 por mes por cada profesional adicional con agenda activa. Se considera \"profesional con agenda activa\" a toda persona que tenga agenda habilitada en la plataforma durante el mes facturado, sin distinción de profesión ni de carga horaria; el volumen de citas no modifica el conteo. En clínicas con varias sedes, los profesionales se cuentan entre todas las sedes.",
-      "Cargo único de implementación: desde USD 250, calculado como USD 250 base (una sede y hasta 6 profesionales), más USD 150 por cada sede adicional y USD 25 por cada profesional adicional. El alcance exacto se define al momento de la contratación.",
+      "Cargo único de implementación: desde USD 250, calculado como USD 250 base (una sede y hasta 6 profesionales), más USD 150 por cada sede adicional y USD 30 por cada profesional adicional. El alcance exacto se define al momento de la contratación.",
       "PLAN FUNDADOR: USD 120 por mes (oferta limitada para clínicas en etapa de adopción temprana).",
       "Todos los precios están expresados en dólares estadounidenses (USD).",
       "La facturación es mensual y recurrente. La suscripción se renueva automáticamente salvo cancelación previa.",
