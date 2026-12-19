@@ -1845,6 +1845,25 @@ export type Database = {
         Returns: Json
       }
       verify_backup_token: { Args: { p_token: string }; Returns: boolean }
+      waitlist_confirm_offer: { Args: { p_offer_id: string }; Returns: Json }
+      waitlist_create_offer: {
+        Args: {
+          p_entry_id: string
+          p_slot_date: string
+          p_slot_duration_minutes: number
+          p_slot_start_time: string
+          p_treatment_type_id?: string
+        }
+        Returns: Json
+      }
+      waitlist_expire_offers: {
+        Args: { p_clinic_id: string; p_practitioner_id?: string }
+        Returns: number
+      }
+      waitlist_resolve_offer: {
+        Args: { p_action: string; p_offer_id: string }
+        Returns: Json
+      }
     }
     Enums: {
       appointment_mode: "in_person" | "virtual" | "home_visit"

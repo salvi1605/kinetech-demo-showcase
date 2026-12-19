@@ -19,3 +19,5 @@ project_id = "qbavkycmdkugwzumidyy"
     verify_jwt = false
   [functions.send-appointment-email]
     verify_jwt = true
+  [functions.send-waitlist-offer]
+    verify_jwt = true

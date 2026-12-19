@@ -20,7 +20,19 @@ const builder = (table: string) => {
   };
   return b;
 };
-mock.module('@/integrations/supabase/client', () => ({ supabase: { from: (t: string) => builder(t) } }));
+type Call = { kind: 'rpc' | 'fn'; name: string; args: any };
+let calls: Call[] = [];
+let rpcRespond: (name: string, args: any) => { data: any; error: any } = () => ({ data: null, error: null });
+let fnRespond: (name: string, args: any) => { data: any; error: any } = () => ({ data: { success: true }, error: null });
+mock.module('@/integrations/supabase/client', () => ({
+  supabase: {
+    from: (t: string) => builder(t),
+    rpc: (name: string, args: any) => { calls.push({ kind: 'rpc', name, args }); return Promise.resolve(rpcRespond(name, args)); },
+    functions: {
+      invoke: (name: string, opts: any) => { calls.push({ kind: 'fn', name, args: opts?.body }); return Promise.resolve(fnRespond(name, opts?.body)); },
+    },
+  },
+}));
 
 const {
   WaitlistDuplicateError,
@@ -29,6 +41,11 @@ const {
   fetchWaitlistEntries,
   removeWaitlistEntry,
   updateWaitlistEntry,
+  WaitlistOfferError,
+  confirmWaitlistOffer,
+  expireWaitlistOffers,
+  offerWaitlistSlot,
+  resolveWaitlistOffer,
 } = await import('./waitlistStorage');
 
 const row = (id: string, queue_order: number, extra: Record<string, any> = {}) => ({
@@ -46,6 +63,9 @@ const input = {
 beforeEach(() => {
   ops = [];
   respond = () => ({ data: null, error: null });
+  calls = [];
+  rpcRespond = () => ({ data: null, error: null });
+  fnRespond = () => ({ data: { success: true }, error: null });
 });
 
 describe('leer la lista', () => {
@@ -113,5 +133,114 @@ describe('retirar y editar', () => {
     expect(ops[0].action).toBe('update');
     expect(ops[0].payload).toEqual({ treatment_type_id: 't1', preferred_weekdays: null, preferred_from_time: null, preferred_to_time: '18:00', notes: null });
     expect(ops[0].filters).toEqual(['id=e1', 'clinic_id=c1', 'status in waiting,offered']);
+  });
+});
+
+describe('oferta pendiente en la lista', () => {
+  test('la anotación ofrecida trae su oferta pendiente, la autorización de email y si la ficha es visible', async () => {
+    respond = () => ({
+      data: [
+        row('a', 10, {
+          status: 'offered',
+          patient: { full_name: 'Ana Ruiz', email: 'ana@example.com', contact_auth_email: true },
+          offers: [
+            { id: 'o-old', status: 'expired', slot_date: '2026-12-20', slot_start_time: '09:00:00', slot_duration_minutes: 30, expires_at: '2026-12-19T12:00:00Z', offered_at: '2026-12-19T10:00:00Z' },
+            { id: 'o-1', status: 'pending', slot_date: '2026-12-21', slot_start_time: '10:00:00', slot_duration_minutes: 30, treatment_type_id: 't1', treatment: { name: 'ATM' }, expires_at: '2026-12-19T15:30:00Z', offered_at: '2026-12-19T13:30:00Z' },
+          ],
+        }),
+        row('b', 20, { patient: null }),
+      ],
+      error: null,
+    });
+    const [offered, hidden] = await fetchWaitlistEntries('c1', 'pr-1');
+    expect(offered.pendingOffer).toEqual({
+      id: 'o-1', slotDate: '2026-12-21', slotStartTime: '10:00', slotDurationMinutes: 30,
+      treatmentTypeId: 't1', treatmentName: 'ATM', offeredAt: '2026-12-19T13:30:00Z', expiresAt: '2026-12-19T15:30:00Z',
+    });
+    expect(offered.patientEmailConsent).toBe(true);
+    expect(offered.patientVisible).toBe(true);
+    expect(hidden.pendingOffer).toBeNull();
+    expect(hidden.patientVisible).toBe(false);
+    expect(hidden.patientEmailConsent).toBe(false);
+  });
+});
+
+describe('ofrecer', () => {
+  const values = { entryId: 'e1', date: '2026-12-21', startTime: '10:00', durationMinutes: 30, treatmentTypeId: 't1' };
+
+  test('crea la oferta en el servidor y envía el correo solo con el id de la oferta', async () => {
+    rpcRespond = () => ({ data: { success: true, offer_id: 'o-1', expires_at: '2026-12-19T15:30:00Z' }, error: null });
+    const result = await offerWaitlistSlot(values);
+    expect(result).toEqual({ offerId: 'o-1', expiresAt: '2026-12-19T15:30:00Z' });
+    expect(calls).toEqual([
+      { kind: 'rpc', name: 'waitlist_create_offer', args: { p_entry_id: 'e1', p_slot_date: '2026-12-21', p_slot_start_time: '10:00', p_slot_duration_minutes: 30, p_treatment_type_id: 't1' } },
+      { kind: 'fn', name: 'send-waitlist-offer', args: { offerId: 'o-1' } },
+    ]);
+  });
+
+  test('si la oferta no se puede crear no se envía ningún correo', async () => {
+    rpcRespond = () => ({ data: { success: false, error_code: 'ENTRY_NOT_WAITING', error_message: 'Esta anotación ya no está en espera. Actualiza la lista.' }, error: null });
+    let caught: any;
+    try { await offerWaitlistSlot(values); } catch (err) { caught = err; }
+    expect(caught).toBeInstanceOf(WaitlistOfferError);
+    expect(caught.code).toBe('ENTRY_NOT_WAITING');
+    expect(calls.filter(c => c.kind === 'fn')).toHaveLength(0);
+  });
+
+  test('si el correo falla, la oferta se cancela y el error lo dice', async () => {
+    rpcRespond = name => name === 'waitlist_create_offer'
+      ? { data: { success: true, offer_id: 'o-1', expires_at: 'x' }, error: null }
+      : { data: { success: true }, error: null };
+    fnRespond = () => ({ data: null, error: { context: { json: async () => ({ success: false, error: 'No se pudo enviar el correo de la oferta.' }) } } });
+    let caught: any;
+    try { await offerWaitlistSlot(values); } catch (err) { caught = err; }
+    expect(caught).toBeInstanceOf(WaitlistOfferError);
+    expect(caught.code).toBe('EMAIL_FAILED');
+    expect(caught.message).toBe('No se pudo enviar el correo de la oferta. La oferta no quedó vigente y el paciente sigue en espera.');
+    expect(calls[2]).toEqual({ kind: 'rpc', name: 'waitlist_resolve_offer', args: { p_offer_id: 'o-1', p_action: 'cancelled' } });
+  });
+
+  test('un paciente dado de baja de los correos también deja la oferta cancelada', async () => {
+    rpcRespond = name => name === 'waitlist_create_offer'
+      ? { data: { success: true, offer_id: 'o-1', expires_at: 'x' }, error: null }
+      : { data: { success: true }, error: null };
+    fnRespond = () => ({ data: { success: false, error: 'Este paciente ya no recibe correos.' }, error: null });
+    let caught: any;
+    try { await offerWaitlistSlot(values); } catch (err) { caught = err; }
+    expect(caught.message).toContain('Este paciente ya no recibe correos.');
+    expect(calls.some(c => c.name === 'waitlist_resolve_offer' && c.args.p_action === 'cancelled')).toBe(true);
+  });
+});
+
+describe('confirmar, rechazar, cancelar y caducar', () => {
+  test('confirmar devuelve el turno creado', async () => {
+    rpcRespond = () => ({ data: { success: true, appointment_id: 'ap-1' }, error: null });
+    expect(await confirmWaitlistOffer('o-1')).toEqual({ appointmentId: 'ap-1' });
+    expect(calls[0]).toEqual({ kind: 'rpc', name: 'waitlist_confirm_offer', args: { p_offer_id: 'o-1' } });
+  });
+
+  test('si el hueco ya se ocupó, confirmar lanza el error de la validación', async () => {
+    rpcRespond = () => ({ data: { success: false, error_code: 'SLOT_FULL', error_message: 'Se alcanzó el límite de pacientes simultáneos para este profesional en este horario' }, error: null });
+    let caught: any;
+    try { await confirmWaitlistOffer('o-1'); } catch (err) { caught = err; }
+    expect(caught).toBeInstanceOf(WaitlistOfferError);
+    expect(caught.code).toBe('SLOT_FULL');
+    expect(caught.message).toBe('Se alcanzó el límite de pacientes simultáneos para este profesional en este horario');
+  });
+
+  test('rechazar y cancelar envían la acción correspondiente', async () => {
+    rpcRespond = () => ({ data: { success: true }, error: null });
+    await resolveWaitlistOffer('o-1', 'rejected');
+    await resolveWaitlistOffer('o-2', 'cancelled');
+    expect(calls.map(c => c.args)).toEqual([
+      { p_offer_id: 'o-1', p_action: 'rejected' },
+      { p_offer_id: 'o-2', p_action: 'cancelled' },
+    ]);
+  });
+
+  test('caducar devuelve cuántas ofertas vencieron', async () => {
+    rpcRespond = () => ({ data: 2, error: null });
+    expect(await expireWaitlistOffers('c1', 'pr-1')).toBe(2);
+    expect(calls[0]).toEqual({ kind: 'rpc', name: 'waitlist_expire_offers', args: { p_clinic_id: 'c1', p_practitioner_id: 'pr-1' } });
   });
 });

@@ -46,7 +46,9 @@
 ## Lista de espera v1 (4 pasos, QA tras cada uno, sin publicar hasta OK explícito)
 - [x] Paso 1: modelo de datos (`waitlist_entries`, `waitlist_offers`, RLS por clínica y rol). Migraciones 0010 y 0011; reversión en `.lovable/drafts/waitlist_rollback.sql`.
 - [x] Paso 2: panel «Lista de espera» en la agenda (botón en la cabecera; al lado de la grilla en pantallas anchas, arriba en las angostas). Lista por profesional en orden de cola, anotar, editar preferencia/notas y retirar (status 'removed'). Sin botón de ofrecer ni correos. Probado con pruebas automáticas y en navegador con datos simulados; no se abrió con sesión real. Solo preview, sin publicar.
-- [ ] Paso 3 y 4: esperan la especificación del dueño.
+- [x] Paso 3: oferta manual. Botón «Ofrecer» con diálogo y validaciones (email, autorización, horario vigente, excepciones, capacidad con turnos y ofertas pendientes), correo de oferta (plantilla `waitlist-offer`, función `send-waitlist-offer` desplegada), «Confirmar» / «Rechazó» / «Cancelar oferta» y caducidad a las 2 horas con contador de silencios. Migración `0012_waitlist_offer_flow` aplicada (estado `cancelled` y 4 funciones `waitlist_*`); reversión en `.lovable/drafts/waitlist_offers_rollback.sql`; prueba local de la base en `.lovable/drafts/waitlist_offers_test/`. No se envió ningún correo real ni se probó con sesión real. App sin publicar.
+- [ ] Decisión del dueño: a qué casilla debe llegar la respuesta del paciente. Hoy va al email de quien hizo la oferta porque la clínica no tiene un email propio cargado.
+- [ ] Paso 4: espera la especificación del dueño.
 
 - [x] Voseo → tuteo neutro (19/12/2026, solo texto): 15 archivos de la app y de los correos; funciones send-appointment-email y preview-transactional-email desplegadas. Barrido final sin voseo en src/, supabase/functions/, public/llms.txt e index.html. App sin publicar.
 - [ ] Voseo en mensajes de la base (`validate_and_update_appointment`: «Elegí otro.» y «Elegí otro horario.»). Bloqueado: requiere una migración sobre la validación de turnos en producción; espera aprobación del dueño.

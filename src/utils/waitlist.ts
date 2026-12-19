@@ -23,6 +23,24 @@ export interface WaitlistEntry {
   createdAt: string;
   patientName: string;
   patientEmail: string | null;
+  /** El paciente autorizó recibir emails (contact_auth_email). */
+  patientEmailConsent: boolean;
+  /** false cuando el usuario no tiene permiso para ver la ficha de este paciente. */
+  patientVisible: boolean;
+  /** Oferta vigente de la anotación (solo en estado «Ofrecido»). */
+  pendingOffer: WaitlistPendingOffer | null;
+}
+
+/** Oferta pendiente de un hueco. */
+export interface WaitlistPendingOffer {
+  id: string;
+  slotDate: string; // YYYY-MM-DD
+  slotStartTime: string; // HH:mm
+  slotDurationMinutes: number;
+  treatmentTypeId: string | null;
+  treatmentName: string | null;
+  offeredAt: string;
+  expiresAt: string;
 }
 
 export interface WaitlistPreference {

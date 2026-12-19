@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ListOrdered, Loader2, MailX, Pencil, Plus, RefreshCw, UserMinus, X } from 'lucide-react';
+import { Check, Clock, ListOrdered, Loader2, MailX, Pencil, Plus, RefreshCw, Send, UserMinus, X } from 'lucide-react';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -15,8 +15,42 @@ import { useToast } from '@/hooks/use-toast';
 import { useWaitlist, waitlistKey } from '@/hooks/useWaitlist';
 import { cn } from '@/lib/utils';
 import { summarizePreference, waitlistStatusLabel, type WaitlistEntry } from '@/utils/waitlist';
-import { WaitlistEntryNotActiveError, removeWaitlistEntry } from '@/utils/waitlistStorage';
+import { formatOfferDeadline, formatOfferSlot } from '@/utils/waitlistOffers';
+import {
+  WaitlistEntryNotActiveError,
+  WaitlistOfferError,
+  confirmWaitlistOffer,
+  expireWaitlistOffers,
+  removeWaitlistEntry,
+  resolveWaitlistOffer,
+} from '@/utils/waitlistStorage';
 import { WaitlistEntryDialog } from './WaitlistEntryDialog';
+import { WaitlistOfferDialog } from './WaitlistOfferDialog';
+
+/** Cada cuánto se materializan las ofertas vencidas mientras el panel está abierto. */
+const EXPIRY_CHECK_MS = 60_000;
+
+type OfferAction = 'confirm' | 'rejected' | 'cancelled';
+const OFFER_ACTION_COPY: Record<OfferAction, { title: string; button: string; description: (name: string, slot: string) => string }> = {
+  confirm: {
+    title: '¿Confirmar el turno?',
+    button: 'Confirmar turno',
+    description: (name, slot) =>
+      `${name} respondió que acepta. Se creará su turno del ${slot} y saldrá de la lista de espera.`,
+  },
+  rejected: {
+    title: '¿Marcar que rechazó la oferta?',
+    button: 'Marcar rechazo',
+    description: (name, slot) =>
+      `${name} respondió que no puede el ${slot}. Vuelve a En espera, conserva su lugar y sus silencios se reinician.`,
+  },
+  cancelled: {
+    title: '¿Cancelar la oferta?',
+    button: 'Cancelar oferta',
+    description: (name, slot) =>
+      `Se anula la oferta del ${slot} a ${name} por un error de la clínica. Vuelve a En espera y sus silencios no cambian. No se le envía ningún correo de aviso.`,
+  },
+};
 
 /** Roles que ven y operan las listas de todos los profesionales de la clínica. */
 export const WAITLIST_ALL_LISTS_ROLES: UserRole[] = ['receptionist', 'admin_clinic', 'tenant_owner', 'super_admin'];
@@ -79,8 +113,76 @@ export function WaitlistPanel({
   const [dialog, setDialog] = useState<DialogState>(null);
   const [removeTarget, setRemoveTarget] = useState<WaitlistEntry | null>(null);
   const [removing, setRemoving] = useState(false);
+  const [offerTarget, setOfferTarget] = useState<WaitlistEntry | null>(null);
+  const [offerAction, setOfferAction] = useState<{ action: OfferAction; entry: WaitlistEntry } | null>(null);
+  const [resolving, setResolving] = useState(false);
 
-  const refresh = (id: string | undefined) => queryClient.invalidateQueries({ queryKey: waitlistKey(clinicId, id) });
+  const refresh = useCallback(
+    (id: string | undefined) => queryClient.invalidateQueries({ queryKey: waitlistKey(clinicId, id) }),
+    [queryClient, clinicId],
+  );
+
+  // Caducidad: al abrir el panel (o cambiar de profesional) y periódicamente mientras está abierto.
+  // Solo devuelve a En espera y cuenta el silencio; nunca ofrece a nadie.
+  const materializeExpired = useCallback(async () => {
+    if (!practitionerId) return;
+    try {
+      const expired = await expireWaitlistOffers(clinicId, practitionerId);
+      if (expired > 0) {
+        toast({
+          title: expired === 1 ? 'Una oferta caducó' : `${expired} ofertas caducaron`,
+          description: 'Pasaron las 2 horas sin respuesta. Puedes ofrecer el hueco a la siguiente persona.',
+        });
+      }
+    } catch (err) {
+      console.error('Error expiring waitlist offers:', err);
+    }
+    await refresh(practitionerId);
+  }, [clinicId, practitionerId, refresh, toast]);
+
+  useEffect(() => {
+    materializeExpired();
+    const timer = window.setInterval(materializeExpired, EXPIRY_CHECK_MS);
+    return () => window.clearInterval(timer);
+  }, [materializeExpired]);
+
+  const handleOfferAction = async () => {
+    if (!offerAction?.entry.pendingOffer) return;
+    const { action, entry } = offerAction;
+    const offerId = entry.pendingOffer.id;
+    setResolving(true);
+    try {
+      if (action === 'confirm') {
+        await confirmWaitlistOffer(offerId);
+        toast({ title: 'Turno confirmado', description: `Se creó el turno de ${entry.patientName} y salió de la lista de espera.` });
+        window.dispatchEvent(new Event('appointmentUpdated'));
+      } else {
+        await resolveWaitlistOffer(offerId, action);
+        toast(
+          action === 'rejected'
+            ? { title: 'Rechazo registrado', description: `${entry.patientName} vuelve a En espera y conserva su lugar.` }
+            : { title: 'Oferta cancelada', description: `${entry.patientName} vuelve a En espera.` },
+        );
+      }
+      setOfferAction(null);
+    } catch (err) {
+      if (!(err instanceof WaitlistOfferError)) console.error('Error resolving waitlist offer:', err);
+      toast({
+        title: action === 'confirm' ? 'No se pudo crear el turno' : 'No se pudo actualizar la oferta',
+        description:
+          err instanceof WaitlistOfferError
+            ? action === 'confirm' && !['OFFER_EXPIRED', 'OFFER_NOT_PENDING'].includes(err.code)
+              ? `${err.message.replace(/\.$/, '')}. La oferta sigue pendiente: puedes cancelarla y ofrecer otro hueco.`
+              : err.message
+            : 'Inténtalo de nuevo.',
+        variant: 'destructive',
+      });
+      setOfferAction(null);
+    } finally {
+      setResolving(false);
+      await refresh(practitionerId);
+    }
+  };
 
   const handleRemove = async () => {
     if (!removeTarget) return;
@@ -174,6 +276,18 @@ export function WaitlistPanel({
                 {entry.notes && (
                   <p className="whitespace-pre-wrap break-words rounded bg-muted/50 px-2 py-1 text-xs">{entry.notes}</p>
                 )}
+                {entry.status === 'offered' && entry.pendingOffer && (
+                  <div className="rounded-md border border-primary/30 bg-primary/5 px-2 py-1.5 text-xs" data-testid="waitlist-offer">
+                    <p className="font-medium">
+                      Hueco ofrecido: {formatOfferSlot(entry.pendingOffer)}
+                      {entry.pendingOffer.treatmentName ? ` · ${entry.pendingOffer.treatmentName}` : ''}
+                    </p>
+                    <p className="flex items-center gap-1 text-muted-foreground">
+                      <Clock className="h-3 w-3" aria-hidden="true" />
+                      Responde hasta {formatOfferDeadline(entry.pendingOffer.expiresAt, new Date())}
+                    </p>
+                  </div>
+                )}
               </div>
               <div className="flex shrink-0 flex-col gap-1">
                 <Button
@@ -185,17 +299,60 @@ export function WaitlistPanel({
                 >
                   <Pencil className="h-4 w-4" />
                 </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-11 w-11 text-destructive hover:text-destructive"
-                  aria-label={`Retirar a ${entry.patientName} de la lista de espera`}
-                  onClick={() => setRemoveTarget(entry)}
-                >
-                  <UserMinus className="h-4 w-4" />
-                </Button>
+                {entry.status === 'waiting' && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-11 w-11 text-destructive hover:text-destructive"
+                    aria-label={`Retirar a ${entry.patientName} de la lista de espera`}
+                    onClick={() => setRemoveTarget(entry)}
+                  >
+                    <UserMinus className="h-4 w-4" />
+                  </Button>
+                )}
               </div>
             </div>
+            {entry.status === 'waiting' && (
+              <div className="pt-2">
+                <Button
+                  variant="outline"
+                  className="h-11 w-full"
+                  aria-label={`Ofrecer un hueco a ${entry.patientName}`}
+                  onClick={() => setOfferTarget(entry)}
+                >
+                  <Send className="mr-2 h-4 w-4" />
+                  Ofrecer
+                </Button>
+              </div>
+            )}
+            {entry.status === 'offered' && entry.pendingOffer && (
+              <div className="flex flex-wrap gap-2 pt-2">
+                <Button
+                  className="h-11 flex-1"
+                  aria-label={`Confirmar el turno de ${entry.patientName}`}
+                  onClick={() => setOfferAction({ action: 'confirm', entry })}
+                >
+                  <Check className="mr-2 h-4 w-4" />
+                  Confirmar
+                </Button>
+                <Button
+                  variant="outline"
+                  className="h-11 flex-1"
+                  aria-label={`Marcar que ${entry.patientName} rechazó la oferta`}
+                  onClick={() => setOfferAction({ action: 'rejected', entry })}
+                >
+                  Rechazó
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="h-11 w-full"
+                  aria-label={`Cancelar la oferta a ${entry.patientName}`}
+                  onClick={() => setOfferAction({ action: 'cancelled', entry })}
+                >
+                  Cancelar oferta
+                </Button>
+              </div>
+            )}
           </li>
         ))}
       </ol>
@@ -269,6 +426,53 @@ export function WaitlistPanel({
           }}
         />
       )}
+
+      {offerTarget && (
+        <WaitlistOfferDialog
+          open
+          onOpenChange={open => !open && setOfferTarget(null)}
+          clinicId={clinicId}
+          practitionerName={practitionerName ?? ''}
+          entry={offerTarget}
+          onOffered={async ({ expiresAt }) => {
+            toast({
+              title: 'Oferta enviada',
+              description: `${offerTarget.patientName} tiene hasta ${formatOfferDeadline(expiresAt, new Date())} para responder el correo.`,
+            });
+            await refresh(practitionerId);
+          }}
+          onListChanged={() => refresh(practitionerId)}
+        />
+      )}
+
+      <AlertDialog open={!!offerAction} onOpenChange={open => !open && !resolving && setOfferAction(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{offerAction ? OFFER_ACTION_COPY[offerAction.action].title : ''}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {offerAction?.entry.pendingOffer
+                ? OFFER_ACTION_COPY[offerAction.action].description(
+                    offerAction.entry.patientName,
+                    formatOfferSlot(offerAction.entry.pendingOffer),
+                  )
+                : ''}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={resolving}>Volver</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={e => {
+                e.preventDefault();
+                handleOfferAction();
+              }}
+              disabled={resolving}
+            >
+              {resolving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {offerAction ? OFFER_ACTION_COPY[offerAction.action].button : ''}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={!!removeTarget} onOpenChange={open => !open && !removing && setRemoveTarget(null)}>
         <AlertDialogContent>

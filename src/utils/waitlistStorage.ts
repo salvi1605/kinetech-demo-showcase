@@ -1,5 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { formatPatientFullName } from '@/utils/formatters';
+import { fetchResolvedAvailability } from '@/utils/availabilityVersionsStorage';
+import type { OfferContext, OfferException } from '@/utils/waitlistOffers';
 import {
   ACTIVE_WAITLIST_STATUSES,
   DUPLICATE_ENTRY_MESSAGE,
@@ -8,6 +10,7 @@ import {
   sortQueue,
   toHHmm,
   type WaitlistEntry,
+  type WaitlistPendingOffer,
   type WaitlistStatus,
 } from '@/utils/waitlist';
 
@@ -44,8 +47,24 @@ export interface CreateWaitlistEntryInput extends WaitlistPreferenceValues {
 
 const ENTRY_SELECT =
   'id, clinic_id, patient_id, practitioner_id, treatment_type_id, preferred_weekdays, preferred_from_time, preferred_to_time, notes, status, queue_order, silence_count, created_at, ' +
-  'patient:patients(full_name, first_surname, second_surname, first_name, second_name, email), ' +
-  'treatment:treatment_types(name)';
+  'patient:patients(full_name, first_surname, second_surname, first_name, second_name, email, contact_auth_email), ' +
+  'treatment:treatment_types(name), ' +
+  'offers:waitlist_offers(id, slot_date, slot_start_time, slot_duration_minutes, treatment_type_id, offered_at, expires_at, status, treatment:treatment_types(name))';
+
+const mapPendingOffer = (rows: any[] | null | undefined): WaitlistPendingOffer | null => {
+  const row = (rows ?? []).find(o => o.status === 'pending');
+  if (!row) return null;
+  return {
+    id: row.id,
+    slotDate: row.slot_date,
+    slotStartTime: toHHmm(row.slot_start_time) as string,
+    slotDurationMinutes: row.slot_duration_minutes,
+    treatmentTypeId: row.treatment_type_id ?? null,
+    treatmentName: row.treatment?.name ?? null,
+    offeredAt: row.offered_at,
+    expiresAt: row.expires_at,
+  };
+};
 
 const mapEntry = (row: any): WaitlistEntry => ({
   id: row.id,
@@ -64,6 +83,9 @@ const mapEntry = (row: any): WaitlistEntry => ({
   createdAt: row.created_at,
   patientName: row.patient ? formatPatientFullName(row.patient) : 'Paciente',
   patientEmail: row.patient?.email?.trim() || null,
+  patientEmailConsent: row.patient?.contact_auth_email === true,
+  patientVisible: !!row.patient,
+  pendingOffer: mapPendingOffer(row.offers),
 });
 
 const preferenceColumns = (values: WaitlistPreferenceValues) => ({
@@ -126,4 +148,183 @@ export const removeWaitlistEntry = async (id: string, clinicId: string): Promise
     .select('id');
   if (error) throw error;
   if (!data || data.length === 0) throw new WaitlistEntryNotActiveError();
+};
+
+// ── Ofertas (paso 3) ─────────────────────────────────────────────────────
+
+/** Error de una acción de oferta con un mensaje listo para mostrar. */
+export class WaitlistOfferError extends Error {
+  code: string;
+  constructor(message: string, code = 'ERROR') {
+    super(message);
+    this.name = 'WaitlistOfferError';
+    this.code = code;
+  }
+}
+
+type RpcResult = { success?: boolean; error_code?: string; error_message?: string; offer_id?: string; expires_at?: string; appointment_id?: string };
+
+const unwrap = (data: unknown, fallback: string): RpcResult => {
+  const result = (data ?? {}) as RpcResult;
+  if (!result.success) throw new WaitlistOfferError(result.error_message || fallback, result.error_code || 'ERROR');
+  return result;
+};
+
+/**
+ * Materializa las ofertas vencidas (oferta caducada, anotación de vuelta en espera, un silencio más;
+ * al tercero baja al final). Idempotente: devuelve cuántas ofertas caducó esta llamada.
+ */
+export const expireWaitlistOffers = async (clinicId: string, practitionerId?: string | null): Promise<number> => {
+  const { data, error } = await supabase.rpc('waitlist_expire_offers', {
+    p_clinic_id: clinicId,
+    p_practitioner_id: practitionerId || undefined,
+  });
+  if (error) throw error;
+  return Number(data ?? 0);
+};
+
+/** Datos del día necesarios para validar un hueco: horario vigente, excepciones, turnos y ofertas pendientes. */
+export const fetchOfferContext = async (input: {
+  clinicId: string;
+  practitionerId: string;
+  date: string;
+  startTime: string;
+  subSlotsPerBlock: number;
+}): Promise<OfferContext> => {
+  const { clinicId, practitionerId, date } = input;
+  const [resolved, exceptionsRes, holidaysRes, appointmentsRes, offersRes] = await Promise.all([
+    fetchResolvedAvailability(clinicId, practitionerId, date),
+    supabase.from('schedule_exceptions').select('type, practitioner_id, from_time, to_time, reason').eq('clinic_id', clinicId).eq('date', date),
+    supabase.from('holiday_calendar').select('name').or(`clinic_id.eq.${clinicId},clinic_id.is.null`).eq('date', date),
+    supabase
+      .from('appointments')
+      .select('practitioner_id, start_time, duration_minutes')
+      .eq('clinic_id', clinicId)
+      .eq('date', date)
+      .neq('status', 'cancelled'),
+    supabase
+      .from('waitlist_offers')
+      .select('slot_start_time, slot_duration_minutes, expires_at')
+      .eq('clinic_id', clinicId)
+      .eq('practitioner_id', practitionerId)
+      .eq('slot_date', date)
+      .eq('status', 'pending'),
+  ]);
+  const firstError = exceptionsRes.error || holidaysRes.error || appointmentsRes.error || offersRes.error;
+  if (firstError) throw firstError;
+
+  const exceptions: OfferException[] = [
+    ...(exceptionsRes.data ?? []).map(e => ({
+      type: e.type as OfferException['type'],
+      practitionerId: e.practitioner_id,
+      fromTime: toHHmm(e.from_time),
+      toTime: toHHmm(e.to_time),
+      reason: e.reason,
+    })),
+    ...(holidaysRes.data ?? []).map(h => ({
+      type: 'clinic_closed' as const,
+      practitionerId: null,
+      fromTime: null,
+      toTime: null,
+      reason: h.name,
+    })),
+  ];
+  const appointments = appointmentsRes.data ?? [];
+  const start = toHHmm(input.startTime);
+
+  return {
+    resolved,
+    exceptions,
+    practitionerAppointments: appointments
+      .filter(a => a.practitioner_id === practitionerId)
+      .map(a => ({ startTime: toHHmm(a.start_time) as string, durationMinutes: a.duration_minutes })),
+    clinicAppointmentsAtStart: appointments.filter(a => toHHmm(a.start_time) === start).length,
+    pendingOffers: (offersRes.data ?? []).map(o => ({
+      startTime: toHHmm(o.slot_start_time) as string,
+      durationMinutes: o.slot_duration_minutes,
+      expiresAt: o.expires_at,
+    })),
+    subSlotsPerBlock: input.subSlotsPerBlock,
+  };
+};
+
+export interface OfferSlotValues {
+  entryId: string;
+  date: string;
+  startTime: string;
+  durationMinutes: number;
+  treatmentTypeId: string | null;
+}
+
+/** Lee el mensaje de error que devolvió la función de correo. */
+const functionErrorMessage = async (error: any): Promise<string | null> => {
+  try {
+    const body = await error?.context?.json?.();
+    return typeof body?.error === 'string' ? body.error : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Ofrece un hueco: crea la oferta (vence a las 2 horas, anotación → Ofrecido) y envía el correo.
+ * Si el correo no sale, la oferta se cancela y la anotación vuelve a En espera.
+ */
+export const offerWaitlistSlot = async (values: OfferSlotValues): Promise<{ offerId: string; expiresAt: string }> => {
+  const { data, error } = await supabase.rpc('waitlist_create_offer', {
+    p_entry_id: values.entryId,
+    p_slot_date: values.date,
+    p_slot_start_time: values.startTime,
+    p_slot_duration_minutes: values.durationMinutes,
+    p_treatment_type_id: values.treatmentTypeId || undefined,
+  });
+  if (error) throw error;
+  const created = unwrap(data, 'No se pudo crear la oferta.');
+  const offerId = created.offer_id as string;
+
+  let sendError: string | null = null;
+  try {
+    const { data: sent, error: fnError } = await supabase.functions.invoke('send-waitlist-offer', { body: { offerId } });
+    if (fnError) sendError = (await functionErrorMessage(fnError)) || 'No se pudo enviar el correo de la oferta.';
+    else if (!(sent as any)?.success) sendError = (sent as any)?.error || 'No se pudo enviar el correo de la oferta.';
+  } catch (err) {
+    console.error('Error sending waitlist offer email:', err);
+    sendError = 'No se pudo enviar el correo de la oferta.';
+  }
+
+  if (sendError) {
+    let cancelled = false;
+    try {
+      await resolveWaitlistOffer(offerId, 'cancelled');
+      cancelled = true;
+    } catch (err) {
+      console.error('Error cancelling waitlist offer after email failure:', err);
+    }
+    throw new WaitlistOfferError(
+      cancelled
+        ? `${sendError} La oferta no quedó vigente y el paciente sigue en espera.`
+        : `${sendError} No se pudo anular la oferta automáticamente: cancélala desde la lista.`,
+      'EMAIL_FAILED',
+    );
+  }
+
+  return { offerId, expiresAt: created.expires_at as string };
+};
+
+/** «Rechazó» (reinicia los silencios) o «Cancelar oferta» (no los cambia). La anotación vuelve a En espera. */
+export const resolveWaitlistOffer = async (offerId: string, action: 'rejected' | 'cancelled'): Promise<void> => {
+  const { data, error } = await supabase.rpc('waitlist_resolve_offer', { p_offer_id: offerId, p_action: action });
+  if (error) throw error;
+  unwrap(data, 'No se pudo actualizar la oferta.');
+};
+
+/**
+ * «Confirmar»: crea el turno por la validación existente. Si el hueco ya se ocupó (o la oferta
+ * caducó) lanza WaitlistOfferError con el motivo y no cambia nada.
+ */
+export const confirmWaitlistOffer = async (offerId: string): Promise<{ appointmentId: string }> => {
+  const { data, error } = await supabase.rpc('waitlist_confirm_offer', { p_offer_id: offerId });
+  if (error) throw error;
+  const result = unwrap(data, 'No se pudo crear el turno.');
+  return { appointmentId: result.appointment_id as string };
 };
