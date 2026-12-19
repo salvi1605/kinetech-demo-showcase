@@ -14,6 +14,7 @@ import { useApp } from '@/contexts/AppContext';
 import { supabase } from '@/integrations/supabase/client';
 import { NewExceptionDialog } from '@/components/dialogs/NewExceptionDialog';
 import { NewHolidayDialog } from '@/components/dialogs/NewHolidayDialog';
+import { deleteHoliday } from '@/utils/holidayStorage';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { ALL_ARGENTINE_HOLIDAYS } from '@/constants/argentineHolidays';
 import type { ScheduleExceptionRow, HolidayRow } from '@/hooks/useScheduleExceptions';
@@ -103,9 +104,12 @@ export const Exceptions = () => {
   const handleDelete = async () => {
     if (!deleteTarget) return;
     try {
-      const table = deleteTarget.type === 'exception' ? 'schedule_exceptions' : 'holiday_calendar';
-      const { error } = await supabase.from(table).delete().eq('id', deleteTarget.id);
-      if (error) throw error;
+      if (deleteTarget.type === 'holiday') {
+        await deleteHoliday(deleteTarget.id);
+      } else {
+        const { error } = await supabase.from('schedule_exceptions').delete().eq('id', deleteTarget.id);
+        if (error) throw error;
+      }
       toast({ title: `${deleteTarget.type === 'exception' ? 'Excepción' : 'Feriado'} eliminado` });
       window.dispatchEvent(new Event('exceptionsUpdated'));
     } catch (err: any) {

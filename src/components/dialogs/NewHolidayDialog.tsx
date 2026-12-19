@@ -13,6 +13,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { useToast } from '@/hooks/use-toast';
 import { useApp } from '@/contexts/AppContext';
 import { supabase } from '@/integrations/supabase/client';
+import { updateHoliday } from '@/utils/holidayStorage';
 import { cn } from '@/lib/utils';
 import type { HolidayRow } from '@/hooks/useScheduleExceptions';
 
@@ -53,11 +54,7 @@ export const NewHolidayDialog = ({ open, onOpenChange, editingHoliday }: NewHoli
       const dateISO = format(data.date, 'yyyy-MM-dd');
 
       if (editingHoliday) {
-        const { error } = await supabase
-          .from('holiday_calendar')
-          .update({ name: data.name, date: dateISO })
-          .eq('id', editingHoliday.id);
-        if (error) throw error;
+        await updateHoliday(editingHoliday.id, { name: data.name, date: dateISO });
         toast({ title: 'Feriado actualizado' });
       } else {
         const { error } = await supabase
