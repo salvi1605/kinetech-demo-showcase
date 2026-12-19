@@ -15,7 +15,8 @@ import {
   Check,
   Search,
   AlertTriangle,
-  Lock
+  Lock,
+  ListOrdered
 } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { NoShowChargeButton, ChargedBadge } from '@/components/shared/NoShowChargeButton';
@@ -60,6 +61,7 @@ import { useTreatments } from '@/hooks/useTreatments';
 import { useFirstVisitPatients } from '@/hooks/useFirstVisitPatients';
 import { PendingNotesHealthProBanner } from '@/components/calendar/PendingNotesHealthProBanner';
 import { PendingNotesAdminBanner } from '@/components/calendar/PendingNotesAdminBanner';
+import { WaitlistPanel } from '@/components/waitlist/WaitlistPanel';
 
 const WEEKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
 const MOBILE_WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie'];
@@ -152,6 +154,7 @@ export const Calendar = () => {
   const [agendaBanner, setAgendaBanner] = useState<{ type: 'error'; text: string } | null>(null);
   const [preselectedPatientId, setPreselectedPatientId] = useState<string | null>(null);
   const [currentPractitionerId, setCurrentPractitionerId] = useState<string | undefined>();
+  const [showWaitlist, setShowWaitlist] = useState(false);
 
   // Resolve current user's practitioner ID for health_pro banner
   useEffect(() => {
@@ -1110,6 +1113,18 @@ export const Calendar = () => {
               )}
             </div>
             
+            {/* Lista de espera: abre el panel junto a la agenda */}
+            <Button
+              variant={showWaitlist ? 'default' : 'outline'}
+              className="h-9"
+              aria-expanded={showWaitlist}
+              aria-controls="waitlist-panel"
+              onClick={() => setShowWaitlist(open => !open)}
+            >
+              <ListOrdered className="h-4 w-4 mr-2" />
+              Lista de espera
+            </Button>
+
             {/* Buscador de paciente */}
             <div className="relative">
               <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -1262,8 +1277,24 @@ export const Calendar = () => {
 
       </div>
 
+      {/* Agenda + panel de lista de espera (al lado en pantallas anchas, arriba en las angostas) */}
+      <div className="flex flex-col xl:flex-row gap-4 xl:items-start">
+      {showWaitlist && state.currentClinicId && (
+        <div id="waitlist-panel" className="w-full xl:w-[340px] xl:shrink-0 xl:order-last xl:sticky xl:top-4">
+          <WaitlistPanel
+            clinicId={state.currentClinicId}
+            userRole={state.userRole}
+            practitioners={state.practitioners}
+            patients={dbPatients}
+            filterPractitionerId={state.filterPractitionerId}
+            ownPractitionerId={currentPractitionerId}
+            currentUserId={state.currentUserId || null}
+            onClose={() => setShowWaitlist(false)}
+          />
+        </div>
+      )}
       {/* Navegación de semana */}
-      <Card>
+      <Card className="w-full min-w-0 xl:flex-1">
         <CardHeader className="pb-3">
           <CardTitle className="text-lg">
             {format(weekDates[0], 'd MMM', { locale: es })} - {format(weekDates[4], 'd MMM yyyy', { locale: es })}
@@ -1590,6 +1621,7 @@ export const Calendar = () => {
           </div>
         </CardContent>
       </Card>
+      </div>
 
 
       {/* Modal Nuevo Turno */}

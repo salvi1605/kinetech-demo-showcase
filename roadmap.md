@@ -45,4 +45,5 @@
 
 ## Lista de espera v1 (4 pasos, QA tras cada uno, sin publicar hasta OK explícito)
 - [x] Paso 1: modelo de datos (`waitlist_entries`, `waitlist_offers`, RLS por clínica y rol). Migraciones 0010 y 0011; reversión en `.lovable/drafts/waitlist_rollback.sql`.
-- [ ] Paso 2 a 4: esperan la especificación del dueño.
+- [x] Paso 2: panel «Lista de espera» en la agenda (botón en la cabecera; al lado de la grilla en pantallas anchas, arriba en las angostas). Lista por profesional en orden de cola, anotar, editar preferencia/notas y retirar (status 'removed'). Sin botón de ofrecer ni correos. Probado con pruebas automáticas y en navegador con datos simulados; no se abrió con sesión real. Solo preview, sin publicar.
+- [ ] Paso 3 y 4: esperan la especificación del dueño.
