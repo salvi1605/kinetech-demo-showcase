@@ -1778,15 +1778,25 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      caller_admin_level: { Args: { p_clinic_id: string }; Returns: number }
+      can_add_user_role: {
+        Args: { p_clinic_id: string; p_role_id: string; p_user_id: string }
+        Returns: boolean
+      }
       can_manage_appointment: {
         Args: { p_clinic_id: string; p_practitioner_id: string }
         Returns: boolean
       }
       can_view_user: { Args: { target_user_id: string }; Returns: boolean }
+      can_write_user_role: {
+        Args: { p_clinic_id: string; p_role_id: string; p_user_id: string }
+        Returns: boolean
+      }
       claim_auto_reminder: {
         Args: { p_appointment_id: string; p_reminder_type?: string }
         Returns: string
       }
+      clinic_role_level: { Args: { p_role_id: string }; Returns: number }
       create_clinic_onboarding: {
         Args: {
           p_country_code?: string

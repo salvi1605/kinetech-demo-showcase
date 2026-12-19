@@ -134,6 +134,13 @@
       "when": 1797694906577,
       "tag": "0018_appointments_rpc_authorization",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797695831874,
+      "tag": "0019_user_roles_privilege_ceiling",
+      "breakpoints": true
     }
   ]
 }

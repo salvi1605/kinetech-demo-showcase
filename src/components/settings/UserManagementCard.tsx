@@ -9,6 +9,7 @@ import { useClinicUsers, UserWithRole, Role } from '@/hooks/useClinicUsers';
 import { NewUserDialog } from '@/components/dialogs/NewUserDialog';
 import { EditUserDialog } from '@/components/dialogs/EditUserDialog';
 import { supabase } from '@/integrations/supabase/client';
+import { removeUserFromClinic } from '@/utils/clinicUserRolesStorage';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -66,13 +67,8 @@ export function UserManagementCard({ clinicId, clinicName, clinics }: UserManage
     setIsDeleting(true);
     try {
       // Delete user role from this clinic (not the entire user)
-      const { error } = await supabase
-        .from('user_roles')
-        .delete()
-        .eq('user_id', userToDelete.id)
-        .eq('clinic_id', clinicId);
-
-      if (error) throw error;
+      // Falla si la base no permitió el cambio (sin éxito falso)
+      await removeUserFromClinic(clinicId, userToDelete.id);
 
       toast({
         title: "Usuario removido",

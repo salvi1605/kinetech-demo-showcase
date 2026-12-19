@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { toast } from 'sonner';
+import { setClinicUserActive } from '@/utils/clinicUserRolesStorage';
 import { Loader2, UserPlus, Shield, Pencil, Power, Link2 } from 'lucide-react';
 import { z } from 'zod';
 import { EditUserDialog } from '@/components/dialogs/EditUserDialog';
@@ -294,14 +295,8 @@ export default function UserManagement() {
       const currentActive = user.user_roles[0]?.active ?? true;
       const newStatus = !currentActive;
       
-      // Update active status in user_roles for this clinic
-      const { error } = await supabase
-        .from('user_roles')
-        .update({ active: newStatus })
-        .eq('user_id', user.id)
-        .eq('clinic_id', state.currentClinicId!);
-
-      if (error) throw error;
+      // Cambia el estado en esta clínica; falla si la base no permitió el cambio (sin éxito falso)
+      await setClinicUserActive(state.currentClinicId!, user.id, newStatus);
 
       toast.success(newStatus ? 'Usuario activado' : 'Usuario desactivado');
       await loadData();
