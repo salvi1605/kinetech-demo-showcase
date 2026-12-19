@@ -36,6 +36,7 @@ import { AppointmentDetailDialog } from '@/components/dialogs/AppointmentDetailD
 import { SendUpcomingAppointmentsDialog, type UpcomingAppointmentEmailItem } from '@/components/dialogs/SendUpcomingAppointmentsDialog';
 import { useClinicSettings } from '@/hooks/useClinicSettings';
 import { useTreatments } from '@/hooks/useTreatments';
+import { EmailConsentStatus, EmailInvalidNotice } from '@/components/patients/EmailConsentStatus';
 import { es } from 'date-fns/locale';
 
 export const PatientDetailTabs = () => {
@@ -148,6 +149,8 @@ export const PatientDetailTabs = () => {
   }, [id, state.currentClinicId]);
 
   const patient = state.patients.find(p => p.id === id);
+  // Copia guardada en la base (sin los cambios en edición): fuente de la fecha de autorización y del aviso de rebote.
+  const savedPatient = dbPatients.find(p => p.id === id);
 
   if (!patient) {
     return (
@@ -638,6 +641,8 @@ export const PatientDetailTabs = () => {
                   />
                 </div>
               </div>
+
+              {savedPatient?.emailInvalid && <EmailInvalidNotice />}
               
               <Separator />
 
@@ -709,6 +714,11 @@ export const PatientDetailTabs = () => {
                     />
                     <label htmlFor="auth-email-tabs" className="font-normal text-sm">E-mail</label>
                   </div>
+                  <EmailConsentStatus
+                    authorized={!!patient.seguro?.contactAuth?.email}
+                    savedAuthorized={!!savedPatient?.seguro?.contactAuth?.email}
+                    savedAuthorizedAt={savedPatient?.seguro?.contactAuthEmailAt}
+                  />
                 </div>
               </div>
 

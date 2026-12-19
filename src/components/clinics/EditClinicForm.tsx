@@ -616,10 +616,11 @@ export function EditClinicForm({ clinic, settings, onSuccess }: EditClinicFormPr
         {/* Recordatorios por correo (MVP manual) */}
         <Card>
           <CardHeader>
-            <CardTitle>Recordatorios por correo</CardTitle>
+            <CardTitle>Envío manual por correo</CardTitle>
             <CardDescription>
               Habilita el envío manual de "Información del turno" a pacientes.
-              No activa ningún envío automático.
+              No activa ningún envío automático: los recordatorios automáticos
+              se configuran aparte, en su propia tarjeta más abajo.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -658,8 +659,8 @@ export function EditClinicForm({ clinic, settings, onSuccess }: EditClinicFormPr
                           if (error) throw error;
                           toast.success(
                             checked
-                              ? 'Recordatorios por correo activados'
-                              : 'Recordatorios por correo desactivados'
+                              ? 'Envío manual por correo activado'
+                              : 'Envío manual por correo desactivado'
                           );
                           onSuccess();
                         } catch (err: any) {

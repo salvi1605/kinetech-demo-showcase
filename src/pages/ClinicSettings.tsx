@@ -10,6 +10,9 @@ import { Building2, Plus, Loader2, Download } from 'lucide-react';
 import { EditClinicForm } from '@/components/clinics/EditClinicForm';
 import { CreateClinicDialog } from '@/components/clinics/CreateClinicDialog';
 import { RoleGuard } from '@/components/shared/RoleGuard';
+import { AutoEmailRemindersCard } from '@/components/clinics/AutoEmailRemindersCard';
+import { AutoReminderLogCard } from '@/components/clinics/AutoReminderLogCard';
+import { AUTO_REMINDER_ADMIN_ROLES } from '@/utils/autoReminderSettings';
 
 interface Clinic {
   id: string;
@@ -31,6 +34,9 @@ interface ClinicSettings {
   allow_professional_self_block: boolean | null;
   auto_mark_no_show: boolean | null;
   auto_mark_no_show_time: string | null;
+  auto_email_reminders_enabled?: boolean | null;
+  reminder_quiet_start?: string | null;
+  reminder_quiet_end?: string | null;
 }
 
 export default function ClinicSettings() {
@@ -274,6 +280,19 @@ export default function ClinicSettings() {
             settings={clinicSettings}
             onSuccess={handleClinicUpdated}
           />
+        )}
+
+        {/* Recordatorios automáticos por email y su registro (solo admin/dueño) */}
+        {selectedClinic && (
+          <RoleGuard allowedRoles={[...AUTO_REMINDER_ADMIN_ROLES]}>
+            <AutoEmailRemindersCard
+              clinicId={selectedClinic.id}
+              clinicName={selectedClinic.name}
+              settings={clinicSettings}
+              onSaved={() => loadClinicDetails(selectedClinic.id)}
+            />
+            <AutoReminderLogCard clinicId={selectedClinic.id} />
+          </RoleGuard>
         )}
 
         {/* Export Data */}

@@ -172,8 +172,12 @@ export interface Patient {
     sesionesAutorizadas?: number;
     copago?: number;
     contactAuth?: { whatsapp: boolean; email: boolean; };
+    /** Fecha en que se registró la autorización de email; null si es anterior y no tiene fecha. Solo lectura. */
+    contactAuthEmailAt?: string | null;
     reminderPref?: string;
   };
+  /** Email marcado inválido por rebote permanente. Solo lectura: lo fija y lo limpia la base. */
+  emailInvalid?: boolean;
 }
 
 export interface Practitioner {

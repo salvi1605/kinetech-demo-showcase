@@ -16,6 +16,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { parsePatientDbError } from '@/utils/patientDbErrors';
 
 import { usePatients } from '@/hooks/usePatients';
+import { EmailConsentStatus, EmailInvalidNotice } from '@/components/patients/EmailConsentStatus';
 import { 
   PatientForm, 
   Lateralidad, 
@@ -507,6 +508,7 @@ export const EditPatientDialogV2 = ({ open, onOpenChange, patient, onSuccess }: 
                   className={errors.email ? 'border-destructive' : ''}
                 />
                 {errors.email && <p className="text-sm text-destructive mt-1">{errors.email}</p>}
+                {patient?.emailInvalid && <EmailInvalidNotice className="mt-2" />}
               </div>
             </div>
           </div>
@@ -641,6 +643,11 @@ export const EditPatientDialogV2 = ({ open, onOpenChange, patient, onSuccess }: 
                     E-mail
                   </label>
                 </div>
+                <EmailConsentStatus
+                  authorized={form.seguro.contactAuth.email}
+                  savedAuthorized={!!patient?.seguro?.contactAuth?.email}
+                  savedAuthorizedAt={patient?.seguro?.contactAuthEmailAt}
+                />
               </div>
             </div>
 
