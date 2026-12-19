@@ -234,7 +234,7 @@ export const SendAppointmentInfoDialog = ({
             {isReminder ? 'Enviar recordatorio del turno' : 'Enviar información del turno'}
           </DialogTitle>
           <DialogDescription>
-            Revisá los datos antes de enviar. Este es un envío manual único.
+            Revisa los datos antes de enviar. Este es un envío manual único.
           </DialogDescription>
         </DialogHeader>
 
@@ -373,7 +373,7 @@ export const SendAppointmentInfoDialog = ({
             )}
             {!trimmedOverride && !blockedByConsent && (
               <p className="text-xs text-destructive">
-                {patientEmail ? 'Ingresá un email para este envío.' : 'El paciente no tiene email registrado. Ingresá uno para este envío.'}
+                {patientEmail ? 'Ingresa un email para este envío.' : 'El paciente no tiene email registrado. Ingresa uno para este envío.'}
               </p>
             )}
             {hasOverride && (

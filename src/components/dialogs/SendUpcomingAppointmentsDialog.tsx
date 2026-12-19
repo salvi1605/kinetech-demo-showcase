@@ -206,7 +206,7 @@ export const SendUpcomingAppointmentsDialog = ({ open, onOpenChange, patient, ap
             )}
             {!trimmedOverride && !blockedByConsent && (
               <p className="text-xs text-destructive">
-                {patientEmail ? 'Ingresá un email para este envío.' : 'El paciente no tiene email registrado. Ingresá uno para este envío.'}
+                {patientEmail ? 'Ingresa un email para este envío.' : 'El paciente no tiene email registrado. Ingresa uno para este envío.'}
               </p>
             )}
             {hasOverride && (
