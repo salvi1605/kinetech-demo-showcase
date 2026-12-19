@@ -51,6 +51,7 @@ import { usePatientAppointments, formatAppointmentDisplay } from '@/hooks/usePat
 import type { Appointment } from '@/contexts/AppContext';
 import { displaySubSlot } from '@/utils/slotUtils';
 import { ClinicalHistoryDialog } from '@/components/patients/ClinicalHistoryDialog';
+import { canViewClinicalHistory } from '@/lib/clinicalHistoryAccess';
 import { RescheduleSlotPicker } from '@/components/shared/RescheduleSlotPicker';
 import { SendAppointmentInfoDialog } from '@/components/dialogs/SendAppointmentInfoDialog';
 import { SendUpcomingAppointmentsDialog } from '@/components/dialogs/SendUpcomingAppointmentsDialog';
@@ -542,7 +543,7 @@ ${format(new Date(), 'dd/MM/yyyy HH:mm')}
                   <User className="h-4 w-4" />
                   Paciente
                 </Label>
-                {patient && (
+                {patient && canViewClinicalHistory(state.userRole) && (
                   <Button 
                     size="sm" 
                     onClick={() => setShowHistoryDialog(true)}
@@ -1144,7 +1145,7 @@ ${format(new Date(), 'dd/MM/yyyy HH:mm')}
         )}
 
         {/* Diálogo Historial Clínico */}
-        {patient && (
+        {patient && canViewClinicalHistory(state.userRole) && (
           <ClinicalHistoryDialog
             open={showHistoryDialog}
             onOpenChange={setShowHistoryDialog}

@@ -5,6 +5,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { ClinicalHistoryDialog } from './ClinicalHistoryDialog';
 import { Patient } from '@/contexts/AppContext';
 import { useApp } from '@/contexts/AppContext';
+import { canViewClinicalHistory } from '@/lib/clinicalHistoryAccess';
 
 interface PatientHistoryButtonProps {
   patient?: Patient | null;
@@ -22,8 +23,8 @@ export const PatientHistoryButton = ({
   const [open, setOpen] = useState(false);
   const { state } = useApp();
   
-  // Receptionist has no access to clinical history
-  if (state.userRole === 'receptionist') return null;
+  // Recepción no tiene acceso a la historia clínica
+  if (!canViewClinicalHistory(state.userRole)) return null;
   
   const canOpen = !!patient?.id && !disabled;
   

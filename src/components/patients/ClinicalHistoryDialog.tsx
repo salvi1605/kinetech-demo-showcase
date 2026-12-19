@@ -5,6 +5,7 @@ import { ClinicalHistoryBlock, ClinicalHistoryBlockHandle } from './ClinicalHist
 import { useApp, Patient } from '@/contexts/AppContext';
 import { useToast } from '@/hooks/use-toast';
 import { usePatientClinicalNotes } from '@/hooks/usePatientClinicalNotes';
+import { canViewClinicalHistory } from '@/lib/clinicalHistoryAccess';
 import { getTodayISO, getLatestSummaryBefore } from '@/lib/clinicalSummaryHelpers';
 import { parseSmartDOB, formatDisplayDate } from '@/utils/dateUtils';
 import { differenceInYears } from 'date-fns';
@@ -35,8 +36,10 @@ export const ClinicalHistoryDialog = ({
   const historyBlockRef = useRef<ClinicalHistoryBlockHandle>(null);
 
   // Fetch clinical notes from database
+  // Recepción no ve la historia clínica: no se le pide a la base (ver clinicalHistoryAccess).
+  const canView = canViewClinicalHistory(state.userRole);
   const { evolutions, snapshots, isLoading, refetch } = usePatientClinicalNotes(
-    patient.id,
+    canView ? patient.id : undefined,
     state.currentClinicId
   );
 
@@ -164,8 +167,8 @@ export const ClinicalHistoryDialog = ({
     ? formatDisplayDate(parseSmartDOB(patient.birthDate))
     : null;
 
-  // Receptionist has no access
-  if (state.userRole === 'receptionist') return null;
+  // Recepción no tiene acceso
+  if (!canView) return null;
 
   return (
     <Dialog open={open} onOpenChange={handleDialogOpenChange}>
