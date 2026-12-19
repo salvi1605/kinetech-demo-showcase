@@ -1,5 +1,7 @@
 # Pendientes — solo preview
 
+- [x] Seguridad H3 (19/12/2026, aprobado por el dueño): migración `0018_appointments_rpc_authorization` aplicada en la base compartida. Las cuatro funciones de turnos exigen sesión, clínica y rol (`can_manage_appointment`) y ya no son ejecutables sin sesión. 50 comprobaciones en base local desechable; en la base real, verificado el rechazo sin sesión y conteos intactos. Falta QA con sesiones reales en Clínica Demo. Reversión en `.lovable/drafts/appointments_authz_rollback.sql`.
+
 - [x] Correo: cambiar únicamente los dos «podés enviar» por «puedes enviar» en los diálogos de información y próximos turnos. Solo preview, sin publicar.
 - [x] Video demo puntual: entregado MP4 20 segundos, 1920×1080, sin audio, con datos ficticios y pantallas reconstruidas desde fuente. Salvedades: día dentro de grilla semanal y combinación de interacción de profesional con cambio de estado administrativo; no es captura de un flujo real con un único rol. No generar videos adicionales. El contador del chat principal no desglosa el render delegado.
 

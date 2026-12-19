@@ -127,6 +127,13 @@
       "when": 1797669598678,
       "tag": "0017_auto_email_reminders_reviewer_support",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797694906577,
+      "tag": "0018_appointments_rpc_authorization",
+      "breakpoints": true
     }
   ]
 }
