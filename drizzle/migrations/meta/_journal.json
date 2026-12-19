@@ -148,6 +148,13 @@
       "when": 1797696272575,
       "tag": "0020_holiday_calendar_write_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797696654064,
+      "tag": "0021_auto_mark_no_show_server_only_local_date",
+      "breakpoints": true
     }
   ]
 }

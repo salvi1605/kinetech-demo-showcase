@@ -50,7 +50,6 @@ import { KinesioCombobox } from '@/components/shared/KinesioCombobox';
 import { TreatmentMultiSelect } from '@/components/shared/TreatmentMultiSelect';
 import { WeekNavigatorCompact } from '@/components/navigation/WeekNavigatorCompact';
 import { FloatingActionButton } from '@/components/shared/FloatingActionButton';
-import { useAutoNoAsistio } from '@/hooks/useAutoNoAsistio';
 import { useAppointmentsForClinic } from '@/hooks/useAppointmentsForClinic';
 import { useScheduleExceptions } from '@/hooks/useScheduleExceptions';
 import { usePractitioners } from '@/hooks/usePractitioners';
@@ -87,9 +86,6 @@ const getSlotKey = ({ dateISO, hour, subSlot }: { dateISO: string; hour: string;
 export const Calendar = () => {
   const { state, dispatch } = useApp();
   const { toast } = useToast();
-  
-  // Initialize auto no asistio hook
-  useAutoNoAsistio();
   
   // Cargar configuración dinámica de la clínica
   const { settings: clinicSettings, isLoading: loadingSettings } = useClinicSettings();
