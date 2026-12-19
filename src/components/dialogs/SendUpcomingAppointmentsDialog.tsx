@@ -17,6 +17,7 @@ import { useApp } from '@/contexts/AppContext';
 import { supabase } from '@/integrations/supabase/client';
 import { formatPatientFullName } from '@/utils/formatters';
 import { useClinicSettings } from '@/hooks/useClinicSettings';
+import { sendAppointmentEmail } from '@/utils/appointmentEmail';
 import type { Patient } from '@/contexts/AppContext';
 
 export interface UpcomingAppointmentEmailItem {
@@ -76,59 +77,43 @@ export const SendUpcomingAppointmentsDialog = ({ open, onOpenChange, patient, ap
   const hasOverride = trimmedOverride.length > 0 && trimmedOverride.toLowerCase() !== patientEmail.toLowerCase();
   const emailFormatValid = !!recipient && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient);
   const blockedByConsent = !contactAuthEmail;
-  const canSend = emailFormatValid && !isSending && !blockedByConsent && appointments.length > 0;
+  const canSend = emailFormatValid && !isSending && !blockedByConsent && appointments.length > 0 && !!patient?.id;
 
   const handleSend = async () => {
     if (!canSend) return;
     setIsSending(true);
     try {
       const clinicName = clinicInfo?.name || state.currentClinicName || 'AgendixPro';
-      const { data, error } = await supabase.functions.invoke('send-appointment-email', {
-        body: {
-          templateName: 'upcoming-appointments',
-          recipientEmail: recipient,
-          idempotencyKey: `upcoming-appointments-${patient?.id || 'na'}-${Date.now()}`,
-          fromLabel: `${clinicName} | AgendixPro`,
-          templateData: {
-            patientName: patient ? formatPatientFullName(patient) : undefined,
-            clinicName,
-            clinicAddress: clinicInfo?.address || undefined,
-            clinicPhone: clinicInfo?.contact_phone || undefined,
-            appointments: appointments.map(({ date, time, practitionerName, treatmentName }) => ({
-              date,
-              time,
-              practitionerName,
-              treatmentName,
-            })),
-            customMessage: clinicSettings?.email_custom_message || undefined,
-            subjectOverride: clinicSettings?.email_subject_override || undefined,
-          },
+      // El servidor comprueba la clínica y el permiso a partir del paciente, y deja el registro del envío.
+      const result = await sendAppointmentEmail({
+        templateName: 'upcoming-appointments',
+        patientId: patient!.id,
+        appointmentIds: appointments.map((a) => a.id).filter((id): id is string => !!id),
+        clinicId: state.currentClinicId || undefined,
+        recipientEmail: recipient,
+        templateData: {
+          patientName: patient ? formatPatientFullName(patient) : undefined,
+          clinicName,
+          clinicAddress: clinicInfo?.address || undefined,
+          clinicPhone: clinicInfo?.contact_phone || undefined,
+          appointments: appointments.map(({ date, time, practitionerName, treatmentName }) => ({
+            date,
+            time,
+            practitionerName,
+            treatmentName,
+          })),
+          customMessage: clinicSettings?.email_custom_message || undefined,
+          subjectOverride: clinicSettings?.email_subject_override || undefined,
         },
       });
 
-      if (error) throw error;
-      if ((data as any)?.error) throw new Error((data as any).error);
-      if ((data as any)?.success === false && (data as any)?.reason === 'email_suppressed') {
+      if (result === 'suppressed') {
         toast({
           title: 'Correo bloqueado',
           description: 'Esta dirección está en la lista de bajas y no recibe correos.',
           variant: 'destructive',
         });
         return;
-      }
-
-      for (const a of appointments) {
-        if (!a.id) continue;
-        try {
-          await supabase.rpc('log_appointment_email_sent', {
-            p_appointment_id: a.id,
-            p_recipient_email: recipient,
-            p_template_name: 'upcoming-appointments',
-            p_was_test: hasOverride,
-          });
-        } catch (auditErr) {
-          console.warn('Error registrando auditoría del envío:', auditErr);
-        }
       }
 
       toast({ title: 'Próximos turnos enviados', description: `Se envió el email a ${recipient}.` });

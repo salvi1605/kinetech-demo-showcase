@@ -22,6 +22,7 @@ import { parseLocalDate } from '@/utils/dateUtils';
 import { buildWhatsAppCancelNoticeUrl, dayDDMM, getPatientFirstName } from '@/utils/whatsapp';
 import { formatPatientFullName, treatmentLabel } from '@/utils/formatters';
 import { useClinicSettings } from '@/hooks/useClinicSettings';
+import { sendAppointmentEmail } from '@/utils/appointmentEmail';
 import type { Appointment, Patient } from '@/contexts/AppContext';
 
 interface ClinicInfo {
@@ -152,59 +153,42 @@ export const SendAppointmentInfoDialog = ({
     setIsSending(true);
     try {
       const clinicNameForEmail = clinicInfo?.name || state.currentClinicName || 'AgendixPro';
-      const fromLabel = `${clinicNameForEmail} | AgendixPro`;
 
-      const { data, error } = await supabase.functions.invoke('send-appointment-email', {
-        body: {
-          templateName,
-          recipientEmail: recipient,
-          idempotencyKey: `${templateName}-${appointment.id}-${Date.now()}`,
-          fromLabel,
-          templateData: {
-            patientName: patient ? (isReminder ? getPatientFirstName(patient) : formatPatientFullName(patient)) : undefined,
-            appointmentDate: isReminder ? dayDDMM(appointment.date) : formattedDate,
-            appointmentTime: startHHmm,
-            practitionerName: practitionerName,
-            treatmentName,
-            clinicName: clinicNameForEmail,
-            clinicAddress: clinicInfo?.address || undefined,
-            clinicPhone: clinicInfo?.contact_phone || undefined,
-            clinicWhatsappUrl: isReminder ? buildWhatsAppCancelNoticeUrl({
-              clinicPhone: clinicInfo?.contact_phone,
-              patientFirstName: patient ? getPatientFirstName(patient) : undefined,
-              date: appointment.date,
-              startTime: startHHmm,
-            }) : undefined,
-            appointmentInstructions: clinicInfo?.appointment_instructions || undefined,
-            customMessage: clinicSettings?.email_custom_message || undefined,
-            subjectOverride: isReminder ? undefined : clinicSettings?.email_subject_override || undefined,
-            notes: appointment.notes || undefined,
-          },
+      // El servidor comprueba la clínica y el permiso a partir del turno, y deja el registro del envío.
+      const result = await sendAppointmentEmail({
+        templateName,
+        appointmentId: appointment.id,
+        clinicId: state.currentClinicId || undefined,
+        recipientEmail: recipient,
+        templateData: {
+          patientName: patient ? (isReminder ? getPatientFirstName(patient) : formatPatientFullName(patient)) : undefined,
+          appointmentDate: isReminder ? dayDDMM(appointment.date) : formattedDate,
+          appointmentTime: startHHmm,
+          practitionerName: practitionerName,
+          treatmentName,
+          clinicName: clinicNameForEmail,
+          clinicAddress: clinicInfo?.address || undefined,
+          clinicPhone: clinicInfo?.contact_phone || undefined,
+          clinicWhatsappUrl: isReminder ? buildWhatsAppCancelNoticeUrl({
+            clinicPhone: clinicInfo?.contact_phone,
+            patientFirstName: patient ? getPatientFirstName(patient) : undefined,
+            date: appointment.date,
+            startTime: startHHmm,
+          }) : undefined,
+          appointmentInstructions: clinicInfo?.appointment_instructions || undefined,
+          customMessage: clinicSettings?.email_custom_message || undefined,
+          subjectOverride: isReminder ? undefined : clinicSettings?.email_subject_override || undefined,
+          notes: appointment.notes || undefined,
         },
       });
 
-      if (error) throw error;
-      if ((data as any)?.error) throw new Error((data as any).error);
-
-      if ((data as any)?.success === false && (data as any)?.reason === 'email_suppressed') {
+      if (result === 'suppressed') {
         toast({
           title: 'Correo bloqueado',
           description: 'Esta dirección está en la lista de bajas y no recibe correos.',
           variant: 'destructive',
         });
         return;
-      }
-
-      // Auditoría
-      try {
-        await supabase.rpc('log_appointment_email_sent', {
-          p_appointment_id: appointment.id,
-          p_recipient_email: recipient,
-          p_template_name: templateName,
-          p_was_test: hasOverride,
-        });
-      } catch (auditErr) {
-        console.warn('Error registrando auditoría del envío:', auditErr);
       }
 
       toast({

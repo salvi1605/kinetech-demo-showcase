@@ -162,6 +162,13 @@
       "when": 1797697325332,
       "tag": "0022_clinical_notes_remove_reception_read",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797697908017,
+      "tag": "0023_appointment_email_log_server_only",
+      "breakpoints": true
     }
   ]
 }
