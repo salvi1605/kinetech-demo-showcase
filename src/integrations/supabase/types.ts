@@ -1583,6 +1583,24 @@ export type Database = {
         }
         Returns: string
       }
+      practitioner_has_schedule_on: {
+        Args: { p_clinic_id: string; p_date: string; p_practitioner_id: string }
+        Returns: boolean
+      }
+      resolve_availability_version_id: {
+        Args: { p_clinic_id: string; p_date: string; p_practitioner_id: string }
+        Returns: string
+      }
+      resolved_practitioner_availability: {
+        Args: { p_clinic_id: string; p_date: string; p_practitioner_id: string }
+        Returns: {
+          capacity: number
+          from_time: string
+          slot_minutes: number
+          to_time: string
+          weekday: number
+        }[]
+      }
       super_admin_create_clinic: {
         Args: {
           p_country_code?: string

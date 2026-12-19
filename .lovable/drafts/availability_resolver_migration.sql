@@ -1,5 +1,5 @@
 -- ============================================================================================
--- BORRADOR, SIN APLICAR. NO APLICAR SIN LA APROBACIÓN EXPLÍCITA DEL DUEÑO.
+-- APLICADA el 19/12/2026 como drizzle/migrations/0009_availability_resolver_by_date.sql, con aprobación del dueño, junto con la publicación. Se conserva como referencia.
 -- Paso 3/4: resolutor de horarios por fecha en el servidor.
 --
 -- DECISIÓN DEL DUEÑO (18/12/2026, Paso 4/4): esta migración se aplica RECIÉN AL PUBLICAR,

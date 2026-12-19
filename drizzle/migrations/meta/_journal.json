@@ -64,6 +64,13 @@
       "when": 1797638261401,
       "tag": "0008_ensure_public_user_by_account",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797651541925,
+      "tag": "0009_availability_resolver_by_date",
+      "breakpoints": true
     }
   ]
 }
