@@ -42,3 +42,7 @@
 - [x] Roles de plataforma (trigger+backfill), invisibilidad super_admin, mención legal soporte, voseo responde
 
 - [x] Mensaje WhatsApp «próximos turnos»: cada línea en formato «Mié 21/10/2026 • 15:00 • Lic. Tomás Ibarra • ATM» (día abreviado, fecha con año, tratamiento incluido); pie del diálogo «Enviar próximos turnos» en tuteo. Solo preview, sin publicar.
+
+## Lista de espera v1 (4 pasos, QA tras cada uno, sin publicar hasta OK explícito)
+- [x] Paso 1: modelo de datos (`waitlist_entries`, `waitlist_offers`, RLS por clínica y rol). Migraciones 0010 y 0011; reversión en `.lovable/drafts/waitlist_rollback.sql`.
+- [ ] Paso 2 a 4: esperan la especificación del dueño.

@@ -71,6 +71,20 @@
       "when": 1797651541925,
       "tag": "0009_availability_resolver_by_date",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797655659772,
+      "tag": "0010_create_waitlist_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797655693536,
+      "tag": "0011_waitlist_revoke_anon_and_index_user_fks",
+      "breakpoints": true
     }
   ]
 }

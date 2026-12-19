@@ -1483,6 +1483,208 @@ export type Database = {
         }
         Relationships: []
       }
+      waitlist_entries: {
+        Row: {
+          clinic_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          notes: string | null
+          patient_id: string
+          practitioner_id: string
+          preferred_from_time: string | null
+          preferred_to_time: string | null
+          preferred_weekdays: number[] | null
+          queue_order: number
+          silence_count: number
+          status: string
+          treatment_type_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          clinic_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          patient_id: string
+          practitioner_id: string
+          preferred_from_time?: string | null
+          preferred_to_time?: string | null
+          preferred_weekdays?: number[] | null
+          queue_order?: number
+          silence_count?: number
+          status?: string
+          treatment_type_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          clinic_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          patient_id?: string
+          practitioner_id?: string
+          preferred_from_time?: string | null
+          preferred_to_time?: string | null
+          preferred_weekdays?: number[] | null
+          queue_order?: number
+          silence_count?: number
+          status?: string
+          treatment_type_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "waitlist_entries_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "waitlist_entries_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "waitlist_entries_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "waitlist_entries_practitioner_id_fkey"
+            columns: ["practitioner_id"]
+            isOneToOne: false
+            referencedRelation: "practitioners"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "waitlist_entries_treatment_type_id_fkey"
+            columns: ["treatment_type_id"]
+            isOneToOne: false
+            referencedRelation: "treatment_types"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      waitlist_offers: {
+        Row: {
+          appointment_id: string | null
+          clinic_id: string
+          created_at: string
+          entry_id: string
+          expires_at: string
+          id: string
+          offered_at: string
+          offered_by: string | null
+          practitioner_id: string
+          resolved_by: string | null
+          responded_at: string | null
+          slot_date: string
+          slot_duration_minutes: number
+          slot_start_time: string
+          status: string
+          treatment_type_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          appointment_id?: string | null
+          clinic_id: string
+          created_at?: string
+          entry_id: string
+          expires_at: string
+          id?: string
+          offered_at?: string
+          offered_by?: string | null
+          practitioner_id: string
+          resolved_by?: string | null
+          responded_at?: string | null
+          slot_date: string
+          slot_duration_minutes: number
+          slot_start_time: string
+          status?: string
+          treatment_type_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          appointment_id?: string | null
+          clinic_id?: string
+          created_at?: string
+          entry_id?: string
+          expires_at?: string
+          id?: string
+          offered_at?: string
+          offered_by?: string | null
+          practitioner_id?: string
+          resolved_by?: string | null
+          responded_at?: string | null
+          slot_date?: string
+          slot_duration_minutes?: number
+          slot_start_time?: string
+          status?: string
+          treatment_type_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "waitlist_offers_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "waitlist_offers_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "waitlist_offers_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "waitlist_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "waitlist_offers_offered_by_fkey"
+            columns: ["offered_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "waitlist_offers_practitioner_id_fkey"
+            columns: ["practitioner_id"]
+            isOneToOne: false
+            referencedRelation: "practitioners"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "waitlist_offers_resolved_by_fkey"
+            columns: ["resolved_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "waitlist_offers_treatment_type_id_fkey"
+            columns: ["treatment_type_id"]
+            isOneToOne: false
+            referencedRelation: "treatment_types"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
