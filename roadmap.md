@@ -1,5 +1,7 @@
 # Pendientes — solo preview
 
+- [x] Seguridad H1 (19/12/2026, aprobado por el dueño): techo de privilegios en `update-user` y `create-user` (regla única en `_shared/userManagementScope.ts`), desplegadas. 31 pruebas de la regla y 60 comprobaciones de punta a punta contra un servidor falso (`.lovable/drafts/user_scope_handler_test/run.ts`); en producción solo verificado el rechazo sin sesión. Falta QA con sesiones reales en Clínica Demo.
+
 - [x] Seguridad H3 (19/12/2026, aprobado por el dueño): migración `0018_appointments_rpc_authorization` aplicada en la base compartida. Las cuatro funciones de turnos exigen sesión, clínica y rol (`can_manage_appointment`) y ya no son ejecutables sin sesión. 50 comprobaciones en base local desechable; en la base real, verificado el rechazo sin sesión y conteos intactos. Falta QA con sesiones reales en Clínica Demo. Reversión en `.lovable/drafts/appointments_authz_rollback.sql`.
 
 - [x] Correo: cambiar únicamente los dos «podés enviar» por «puedes enviar» en los diálogos de información y próximos turnos. Solo preview, sin publicar.

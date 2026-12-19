@@ -1,5 +1,13 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  buildCallerScope,
+  canChangeRolesInClinic,
+  canManageAccount,
+  isAdminCaller,
+  NO_PERMISSION_OVER_USER,
+  type RoleRow,
+} from "../_shared/userManagementScope.ts";
 
 const allowedOrigins = [
   'https://agendixpro.lovable.app',
@@ -76,14 +84,9 @@ serve(async (req) => {
       .eq('user_id', currentUser.id)
       .eq('active', true);
 
-    const isSuperAdmin = adminRoles?.some(r => r.role_id === 'super_admin' && r.clinic_id === null) ?? false;
-    const adminClinicIds = new Set(
-      (adminRoles ?? [])
-        .filter(r => (r.role_id === 'admin_clinic' || r.role_id === 'tenant_owner') && r.clinic_id)
-        .map(r => r.clinic_id as string)
-    );
-    const isAdmin = isSuperAdmin || adminClinicIds.size > 0;
-    if (!isAdmin) {
+    const scope = buildCallerScope(adminRoles as RoleRow[] | null);
+    const isSuperAdmin = scope.isSuperAdmin;
+    if (!isAdminCaller(scope)) {
       return new Response(JSON.stringify({ error: 'Insufficient permissions' }), {
         status: 403,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -93,38 +96,39 @@ serve(async (req) => {
     const body = await req.json();
     const { action, userId, fullName, email, roleId, roleIds, clinicId, isActive } = body;
 
-    // Helper: caller must administer the clinic where the target user belongs (or be super_admin)
-    const assertCanManageTargetUser = async (): Promise<Response | null> => {
-      if (isSuperAdmin) return null;
-      if (!userId) {
-        return new Response(JSON.stringify({ error: 'userId requerido' }), {
-          status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
-      }
-      const { data: targetClinics } = await supabaseAdmin
-        .from('user_roles')
-        .select('clinic_id')
-        .eq('user_id', userId)
-        .eq('active', true);
-      const targetClinicIds = (targetClinics ?? []).map(r => r.clinic_id).filter(Boolean) as string[];
-      // Caller must administer at least one clinic that the target user belongs to
-      const overlap = targetClinicIds.some(cid => adminClinicIds.has(cid));
-      if (!overlap) {
-        return new Response(JSON.stringify({ error: 'No tienes permisos sobre este usuario' }), {
-          status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
-      }
-      return null;
-    };
+    const json = (status: number, payload: Record<string, unknown>) =>
+      new Response(JSON.stringify(payload), {
+        status, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
 
-    const assertCanManageClinic = (targetClinicId: string | null | undefined): Response | null => {
-      if (isSuperAdmin) return null;
-      if (!targetClinicId || !adminClinicIds.has(targetClinicId)) {
-        return new Response(JSON.stringify({ error: 'No tienes permisos sobre la clínica destino' }), {
-          status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
-      }
-      return null;
+    const KNOWN_ACTIONS = ['update_profile', 'update_role', 'update_roles', 'toggle_active', 'reset_password'];
+    if (!KNOWN_ACTIONS.includes(action)) return json(400, { error: 'Acción no válida' });
+    if (!userId || typeof userId !== 'string') return json(400, { error: 'userId requerido' });
+
+    // Roles del usuario objetivo (activos e inactivos): se leen una sola vez, antes de cualquier cambio.
+    // Un super_admin no necesita este control: gestiona a todos.
+    let targetRoles: RoleRow[] = [];
+    if (!isSuperAdmin) {
+      const { data: rows, error: targetRolesError } = await supabaseAdmin
+        .from('user_roles')
+        .select('role_id, clinic_id, active')
+        .eq('user_id', userId);
+      if (targetRolesError) throw targetRolesError;
+      targetRoles = (rows ?? []) as RoleRow[];
+    }
+
+    // Techo de privilegios para acciones sobre la CUENTA (contraseña, perfil/email, activar/desactivar):
+    // el objetivo no puede ser super_admin, ni tener roles fuera de las clínicas que administra quien
+    // llama, ni un nivel superior al suyo. Mismo mensaje en todos los casos, para no revelar el motivo.
+    const assertCanManageTargetUser = (): Response | null =>
+      canManageAccount(scope, targetRoles, { isSelf: userId === currentUser.id })
+        ? null
+        : json(403, { error: NO_PERMISSION_OVER_USER });
+
+    // Techo de privilegios para cambios de ROLES en una clínica.
+    const assertCanChangeRoles = (requested: string[]): Response | null => {
+      const decision = canChangeRolesInClinic(scope, targetRoles, clinicId, requested);
+      return decision.ok ? null : json(decision.status, { error: decision.error });
     };
 
     // Prevent admin from deactivating themselves
@@ -139,7 +143,7 @@ serve(async (req) => {
     let result: any = {};
 
     if (action === 'update_profile') {
-      const denied = await assertCanManageTargetUser();
+      const denied = assertCanManageTargetUser();
       if (denied) return denied;
 
       // El email se guarda en minúsculas y el acceso se cambia primero: si el acceso no se puede
@@ -207,12 +211,8 @@ serve(async (req) => {
 
     // Legacy single-role update (kept for backward compat)
     if (action === 'update_role') {
-      if (roleId === 'super_admin' && !isSuperAdmin) {
-        return new Response(JSON.stringify({ error: 'Solo un super_admin puede asignar el rol super_admin' }), {
-          status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
-      }
-      const denied = assertCanManageClinic(clinicId);
+      if (typeof roleId !== 'string' || !roleId) return json(400, { error: 'Debe asignar un rol' });
+      const denied = assertCanChangeRoles([roleId]);
       if (denied) return denied;
 
       const { error: deleteError } = await supabaseAdmin
@@ -245,12 +245,8 @@ serve(async (req) => {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
-      if (roleIds.includes('super_admin') && !isSuperAdmin) {
-        return new Response(JSON.stringify({ error: 'Solo un super_admin puede asignar el rol super_admin' }), {
-          status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
-      }
-      const denied = assertCanManageClinic(clinicId);
+      if (roleIds.some((r: unknown) => typeof r !== 'string')) return json(400, { error: 'El rol indicado no es válido' });
+      const denied = assertCanChangeRoles(roleIds);
       if (denied) return denied;
 
       // Delete existing roles for this user in this clinic (except super_admin which is global)
@@ -281,7 +277,7 @@ serve(async (req) => {
     }
 
     if (action === 'toggle_active') {
-      const denied = await assertCanManageTargetUser();
+      const denied = assertCanManageTargetUser();
       if (denied) return denied;
 
       const { error: updateError } = await supabaseAdmin
@@ -295,7 +291,7 @@ serve(async (req) => {
     }
 
     if (action === 'reset_password') {
-      const denied = await assertCanManageTargetUser();
+      const denied = assertCanManageTargetUser();
       if (denied) return denied;
 
       const tempPassword = generateSecurePassword(16);

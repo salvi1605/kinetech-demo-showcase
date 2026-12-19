@@ -1,5 +1,13 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.81.1'
+import {
+  buildCallerScope,
+  canAddExistingUser,
+  canAssignRoleOnCreate,
+  CANNOT_ADD_EXISTING_USER,
+  isAdminCaller,
+  type RoleRow,
+} from '../_shared/userManagementScope.ts'
 
 const allowedOrigins = [
   'https://agendixpro.lovable.app',
@@ -70,14 +78,14 @@ serve(async (req) => {
 
     const { data: userRoles } = await supabaseAdmin
       .from('user_roles')
-      .select('role_id')
+      .select('role_id, clinic_id')
       .eq('user_id', userRecord.id)
       .eq('active', true)
 
-    const isSuperAdmin = userRoles?.some(ur => ur.role_id === 'super_admin')
-    const isAdmin = isSuperAdmin || userRoles?.some(ur => ur.role_id === 'admin_clinic' || ur.role_id === 'tenant_owner')
-    
-    if (!isAdmin) {
+    const scope = buildCallerScope(userRoles as RoleRow[] | null)
+    const isSuperAdmin = scope.isSuperAdmin
+
+    if (!isAdminCaller(scope)) {
       return new Response(
         JSON.stringify({ error: 'Only admins, tenant owners, or super admins can create users' }),
         { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -95,33 +103,45 @@ serve(async (req) => {
       )
     }
 
-    // Enforce clinic-scoped admin check for non-super_admin role assignments
-    if (roleId !== 'super_admin') {
-      if (!clinicId) {
-        return new Response(
-          JSON.stringify({ error: 'clinicId es obligatorio' }),
-          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        )
-      }
-      if (!isSuperAdmin) {
-        const { data: clinicAdminRow } = await supabaseAdmin
-          .from('user_roles')
-          .select('id')
-          .eq('user_id', userRecord.id)
-          .eq('clinic_id', clinicId)
-          .in('role_id', ['admin_clinic', 'tenant_owner'])
-          .eq('active', true)
-          .maybeSingle()
-
-        if (!clinicAdminRow) {
-          return new Response(
-            JSON.stringify({ error: 'No tienes permisos sobre la clínica destino' }),
-            { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
-        }
-      }
+    if (typeof roleId !== 'string' || !roleId) {
+      return new Response(
+        JSON.stringify({ error: 'El rol es obligatorio' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+    if (roleId !== 'super_admin' && !clinicId) {
+      return new Response(
+        JSON.stringify({ error: 'clinicId es obligatorio' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
     }
 
+    // Techo de privilegios, antes de crear o tocar nada: quien llama debe administrar la clínica
+    // destino y no puede asignar un rol por encima de su nivel (super_admin solo lo asigna un super_admin).
+    const roleDecision = canAssignRoleOnCreate(scope, clinicId, roleId)
+    if (!roleDecision.ok) {
+      return new Response(
+        JSON.stringify({ error: roleDecision.error }),
+        { status: roleDecision.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    // Un usuario que ya existe solo se puede agregar si todo su alcance actual está dentro del de quien
+    // llama (nunca un super_admin, ni alguien con roles en otras clínicas o de nivel superior). Así nadie
+    // suma a su clínica una cuenta ajena para después gestionarla. No cambia nada de esa cuenta.
+    const existingUserOutOfScope = async (existingUserId: string): Promise<Response | null> => {
+      if (isSuperAdmin) return null
+      const { data: rows, error: rolesError } = await supabaseAdmin
+        .from('user_roles')
+        .select('role_id, clinic_id, active')
+        .eq('user_id', existingUserId)
+      if (rolesError) throw rolesError
+      if (canAddExistingUser(scope, (rows ?? []) as RoleRow[])) return null
+      return new Response(
+        JSON.stringify({ error: CANNOT_ADD_EXISTING_USER }),
+        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
 
     // Validate password minimum length
     if (!password || password.length < 8) {
@@ -145,6 +165,9 @@ serve(async (req) => {
     if (existingPublicUser) {
       userId = existingPublicUser.id
       authUserId = existingPublicUser.auth_user_id
+
+      const outOfScope = await existingUserOutOfScope(userId)
+      if (outOfScope) return outOfScope
 
       // Check if user already has a role in this clinic
       const { data: existingRole } = await supabaseAdmin
@@ -232,6 +255,9 @@ serve(async (req) => {
 
       if (profileForAccount) {
         userId = profileForAccount.id
+
+        const outOfScope = await existingUserOutOfScope(userId)
+        if (outOfScope) return outOfScope
 
         if (roleId !== 'super_admin') {
           const { data: existingRoleForAccount } = await supabaseAdmin
