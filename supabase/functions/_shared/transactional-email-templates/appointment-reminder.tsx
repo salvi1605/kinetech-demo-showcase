@@ -28,6 +28,8 @@ interface AppointmentReminderProps {
   appointmentInstructions?: string
   customMessage?: string
   notes?: string
+  /** Verdadero solo cuando lo envía el revisor automático (24 h antes). */
+  isAutomatic?: boolean
 }
 
 const AppointmentReminderEmail = ({
@@ -43,6 +45,7 @@ const AppointmentReminderEmail = ({
   appointmentInstructions,
   customMessage,
   notes,
+  isAutomatic,
 }: AppointmentReminderProps) => {
   const greetingName = patientName?.trim() || 'Paciente'
   const clinic = clinicName?.trim() || 'AgendixPro'
@@ -107,6 +110,11 @@ const AppointmentReminderEmail = ({
           )}
 
           <Hr style={hr} />
+          {isAutomatic === true && (
+            <Text style={automaticNote}>
+              Este es un recordatorio automático de {clinic}.
+            </Text>
+          )}
           <Text style={footer}>
             Este correo se envía desde un buzón no monitoreado, por favor no lo respondas. Si quieres dejar de recibir estos avisos, comunícate directamente con tu clínica o consultorio.
           </Text>
@@ -216,4 +224,5 @@ const rowValue = {
   fontWeight: '500' as const,
 }
 const hr = { borderColor: '#e2e8f0', margin: '28px 0 16px' }
+const automaticNote = { fontSize: '12px', color: '#64748b', margin: '0 0 8px' }
 const footer = { fontSize: '12px', color: '#94a3b8', margin: '0' }

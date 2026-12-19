@@ -1869,6 +1869,7 @@ export type Database = {
         }
         Returns: string
       }
+      mark_patient_email_bounced: { Args: { p_email: string }; Returns: number }
       practitioner_has_schedule_on: {
         Args: { p_clinic_id: string; p_date: string; p_practitioner_id: string }
         Returns: boolean

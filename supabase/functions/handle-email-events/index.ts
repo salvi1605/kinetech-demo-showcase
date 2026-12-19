@@ -1,69 +1,52 @@
 import { createEmailWebhookHandler } from 'npm:@lovable.dev/email-js@0.3.1'
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { processEmailOutcome, type OutcomeEvent, type OutcomeReason, type OutcomeStore } from './outcome.ts'
 
 // Notification-only record of terminal email outcomes in the app's kept tables.
-// Lovable enforces suppression at send time; these rows never gate sends.
+// Lovable enforces suppression at send time; these rows never gate manual sends.
+// A permanent bounce also marks the address invalid on matching patient records.
 const supabase = createClient(
   Deno.env.get('SUPABASE_URL')!,
   Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
 )
 
-type Reason = 'bounce' | 'complaint' | 'unsubscribe'
-
-const STATUS: Record<Reason, 'bounced' | 'complained' | 'suppressed'> = {
-  bounce: 'bounced',
-  complaint: 'complained',
-  unsubscribe: 'suppressed',
+const fail = (what: string, error: { code?: string; message: string }, eventId: string): never => {
+  console.error(what, { code: error.code, message: error.message, event_id: eventId })
+  throw new Error(what)
 }
 
-const MESSAGE: Record<Reason, string> = {
-  bounce: 'Permanent bounce — email address is invalid or rejected',
-  complaint: 'Spam complaint — recipient marked email as spam',
-  unsubscribe: 'Recipient unsubscribed',
-}
+const storeFor = (eventId: string): OutcomeStore => ({
+  async alreadyProcessed(id) {
+    const { data, error } = await supabase.from('email_send_log').select('id').eq('metadata->>event_id', id).limit(1)
+    if (error) fail('Failed to check processed event', error, eventId)
+    return (data ?? []).length > 0
+  },
+  async upsertSuppression(email, reason) {
+    const { error } = await supabase
+      .from('suppressed_emails')
+      .upsert({ email, reason, metadata: null }, { onConflict: 'email' })
+    if (error) fail('Failed to write suppression', error, eventId)
+  },
+  async markPatientsBounced(email) {
+    const { data, error } = await supabase.rpc('mark_patient_email_bounced', { p_email: email })
+    if (error) fail('Failed to mark patient email as invalid', error, eventId)
+    return typeof data === 'number' ? data : 0
+  },
+  async insertLog(row) {
+    const { error } = await supabase.from('email_send_log').insert({ ...row, template_name: 'system' })
+    if (error) fail('Failed to write send log', error, eventId)
+  },
+})
 
-async function recordOutcome(
-  event: { event_id: string; data: { recipient: string; message_id?: string | null } },
-  reason: Reason,
-) {
-  const email = event.data.recipient.toLowerCase()
-
-  const { error: suppressError } = await supabase
-    .from('suppressed_emails')
-    .upsert({ email, reason, metadata: null }, { onConflict: 'email' })
-  if (suppressError) {
-    console.error('Failed to upsert suppressed email', {
-      code: suppressError.code,
-      message: suppressError.message,
-      event_id: event.event_id,
-    })
-    throw new Error('Failed to write suppression')
-  }
-
-  const { error: logError } = await supabase.from('email_send_log').insert({
-    message_id: event.data.message_id ?? null,
-    template_name: 'system',
-    recipient_email: email,
-    status: STATUS[reason],
-    error_message: MESSAGE[reason],
-    metadata: null,
-  })
-  if (logError) {
-    console.error('Failed to insert email_send_log', {
-      code: logError.code,
-      message: logError.message,
-      event_id: event.event_id,
-    })
-    throw new Error('Failed to write send log')
-  }
-}
+const record = (reason: OutcomeReason) => (event: OutcomeEvent) =>
+  processEmailOutcome(storeFor(event.event_id), event, reason)
 
 const handler = createEmailWebhookHandler({
   apiKey: Deno.env.get('LOVABLE_API_KEY')!,
   on: {
-    'email.bounced': (event) => recordOutcome(event, 'bounce'),
-    'email.complaint': (event) => recordOutcome(event, 'complaint'),
-    'email.unsubscribed': (event) => recordOutcome(event, 'unsubscribe'),
+    'email.bounced': record('bounce'),
+    'email.complaint': record('complaint'),
+    'email.unsubscribed': record('unsubscribe'),
   },
 })
 
