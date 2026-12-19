@@ -8,7 +8,8 @@
 
 - [x] Login: Paso 1 (app en preview). El paso de perfil reintenta una vez y nunca cierra la sesión; pantalla «No pudimos preparar tu cuenta» con Reintentar/Cerrar sesión; email normalizado en el login. Pruebas automáticas y reproducción descartable en base local OK. Sin publicar.
 - [x] Login: Paso 2 (18/12/2026, aprobado por el dueño) — migración aplicada (`drizzle/migrations/0008_ensure_public_user_by_account.sql`: perfil por cuenta, emails en minúsculas, vinculación sin distinguir mayúsculas) y funciones ensure-public-user, create-user y update-user desplegadas. Perfiles y roles idénticos antes y después (17 perfiles, 35 roles). Reversión escrita en `.lovable/drafts/ensure_public_user_rollback.sql`.
-- [ ] Login: reproducción real en Clínica Demo con usuario de email en mayúsculas. Bloqueado: después del Paso 2.
+- [x] Login: comprobación con email en mayúsculas hecha por el dueño por SQL (un solo perfil, minúsculas, nombre sin pisar; limpieza a 17 perfiles / 35 roles). No se creó ninguna cuenta de prueba.
+- [x] Pie público: TikTok se menciona una sola vez («AgendixPro en TikTok»), enlace sin cambios, ES y EN. Solo preview, sin publicar.
 - [ ] Login: Paso 3 — publicar la app. Bloqueado: OK del dueño.
 
 - [x] Sitemap en producción: /kinesiologia sumado a la fuente de verdad `scripts/generate-sitemap.ts` (el generador la borraba del XML en cada build). Publicado y verificado en vivo: 8 URLs con /kinesiologia y home 200.

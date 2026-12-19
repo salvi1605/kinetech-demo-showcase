@@ -33,11 +33,18 @@ export function SocialLinks({ label, ariaPrefix, className }: SocialLinksProps) 
               href={social.url}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={`${ariaPrefix} ${social.name}`}
-              title={social.name}
+              // A link that shows its name gets its label from that text alone,
+              // so the network is never announced or read twice.
+              aria-label={social.showName ? undefined : `${ariaPrefix} ${social.name}`}
+              title={social.showName ? undefined : social.name}
             >
               {Icon ? <Icon className="h-3.5 w-3.5" aria-hidden="true" /> : null}
-              {social.showName ? <span>{social.name}</span> : null}
+              {social.showName ? (
+                <>
+                  <span className="sr-only">{`${ariaPrefix} `}</span>
+                  <span>{social.name}</span>
+                </>
+              ) : null}
             </a>
           </Button>
         );

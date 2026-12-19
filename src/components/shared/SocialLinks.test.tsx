@@ -24,27 +24,39 @@ describe("social links data", () => {
   });
 });
 
-describe("social links footer", () => {
-  test("renders each profile opening in a new tab with an accessible label", () => {
-    const tree = create(
-      <SocialLinks label="Síguenos" ariaPrefix="AgendixPro en" />
-    );
-    const anchors = tree.root.findAllByType("a");
+/** Everything a reader or screen reader gets from a link: its label, its tooltip and its text. */
+function linkMentions(anchor: { props: Record<string, unknown>; findAllByType: (t: string) => { children: unknown[] }[] }) {
+  const text = anchor
+    .findAllByType("span")
+    .map((span) => span.children.filter((c) => typeof c === "string").join(""))
+    .join("");
+  return [anchor.props["aria-label"], anchor.props.title, text].filter(Boolean).join(" ");
+}
 
-    expect(anchors.map((a) => a.props.href)).toEqual(EXPECTED_URLS);
-    for (const anchor of anchors) {
-      expect(anchor.props.target).toBe("_blank");
-      expect(String(anchor.props.rel)).toContain("noopener");
-      expect(String(anchor.props["aria-label"]).startsWith("AgendixPro en ")).toBe(true);
-    }
-    expect(
-      anchors.map((a) => a.props["aria-label"])
-    ).toEqual([
-      "AgendixPro en Instagram",
-      "AgendixPro en Facebook",
-      "AgendixPro en TikTok",
-      "AgendixPro en YouTube",
-    ]);
-    tree.unmount();
-  });
+describe("social links footer", () => {
+  for (const [label, prefix] of [
+    ["Síguenos", "AgendixPro en"],
+    ["Follow us", "AgendixPro on"],
+  ]) {
+    test(`renders each profile in a new tab, named once (${prefix})`, () => {
+      const tree = create(<SocialLinks label={label} ariaPrefix={prefix} />);
+      const anchors = tree.root.findAllByType("a");
+
+      expect(anchors.map((a) => a.props.href)).toEqual(EXPECTED_URLS);
+      for (const anchor of anchors) {
+        expect(anchor.props.target).toBe("_blank");
+        expect(String(anchor.props.rel)).toContain("noopener");
+      }
+
+      const [instagram, facebook, tiktok, youtube] = anchors;
+      expect(instagram.props["aria-label"]).toBe(`${prefix} Instagram`);
+      expect(facebook.props["aria-label"]).toBe(`${prefix} Facebook`);
+      expect(youtube.props["aria-label"]).toBe(`${prefix} YouTube`);
+
+      // TikTok has no icon: its visible name is its only mention.
+      expect(linkMentions(tiktok as never)).toBe(`${prefix} TikTok`);
+      expect(linkMentions(tiktok as never).match(/TikTok/g)).toHaveLength(1);
+      tree.unmount();
+    });
+  }
 });
