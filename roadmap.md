@@ -56,3 +56,6 @@
 
 - [x] Voseo → tuteo neutro (19/12/2026, solo texto): 15 archivos de la app y de los correos; funciones send-appointment-email y preview-transactional-email desplegadas. Barrido final sin voseo en src/, supabase/functions/, public/llms.txt e index.html. App sin publicar.
 - [ ] Voseo en mensajes de la base (`validate_and_update_appointment`: «Elegí otro.» y «Elegí otro horario.»). Bloqueado: requiere una migración sobre la validación de turnos en producción; espera aprobación del dueño.
+
+- [x] Recordatorios automáticos por email, Paso 1/4 (19/12/2026): modelo de datos aplicado (`0016_auto_email_reminders_data_model`): interruptor nuevo por clínica (apagado), horario de silencio, fecha de autorización, marca de rebotes y `auto_reminder_log` con reserva única por turno y tipo. Sin interfaz, sin revisor, ningún correo sale. Reversión en `.lovable/drafts/auto_reminders_step1_rollback.sql`.
+- [ ] Recordatorios automáticos, Paso 2/4 (revisor cada 30 minutos). Bloqueado: OK del dueño, y dos decisiones: si las 291 autorizaciones de email anteriores (sin fecha) valen para el automático, y cómo contar «3 rebotes» si el proveedor bloquea la dirección al primer rebote duro.

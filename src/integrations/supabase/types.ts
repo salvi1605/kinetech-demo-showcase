@@ -210,6 +210,65 @@ export type Database = {
           },
         ]
       }
+      auto_reminder_log: {
+        Row: {
+          appointment_id: string | null
+          clinic_id: string
+          created_at: string
+          id: string
+          patient_id: string | null
+          reason: string | null
+          reminder_type: string
+          result: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          appointment_id?: string | null
+          clinic_id: string
+          created_at?: string
+          id?: string
+          patient_id?: string | null
+          reason?: string | null
+          reminder_type?: string
+          result: string
+          updated_at?: string
+        }
+        Update: {
+          appointment_id?: string | null
+          clinic_id?: string
+          created_at?: string
+          id?: string
+          patient_id?: string | null
+          reason?: string | null
+          reminder_type?: string
+          result?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "auto_reminder_log_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "auto_reminder_log_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "auto_reminder_log_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       availability_version_slots: {
         Row: {
           capacity: number | null
@@ -308,6 +367,7 @@ export type Database = {
       clinic_settings: {
         Row: {
           allow_professional_self_block: boolean | null
+          auto_email_reminders_enabled: boolean
           auto_mark_no_show: boolean
           auto_mark_no_show_time: string
           clinic_id: string
@@ -317,6 +377,8 @@ export type Database = {
           email_subject_override: string | null
           id: string
           min_slot_minutes: number | null
+          reminder_quiet_end: string
+          reminder_quiet_start: string
           sub_slots_per_block: number
           updated_at: string | null
           workday_end: string | null
@@ -325,6 +387,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           allow_professional_self_block?: boolean | null
+          auto_email_reminders_enabled?: boolean
           auto_mark_no_show?: boolean
           auto_mark_no_show_time?: string
           clinic_id: string
@@ -334,6 +397,8 @@ export type Database = {
           email_subject_override?: string | null
           id?: string
           min_slot_minutes?: number | null
+          reminder_quiet_end?: string
+          reminder_quiet_start?: string
           sub_slots_per_block?: number
           updated_at?: string | null
           workday_end?: string | null
@@ -341,6 +406,7 @@ export type Database = {
         }
         Update: {
           allow_professional_self_block?: boolean | null
+          auto_email_reminders_enabled?: boolean
           auto_mark_no_show?: boolean
           auto_mark_no_show_time?: string
           clinic_id?: string
@@ -350,6 +416,8 @@ export type Database = {
           email_subject_override?: string | null
           id?: string
           min_slot_minutes?: number | null
+          reminder_quiet_end?: string
+          reminder_quiet_start?: string
           sub_slots_per_block?: number
           updated_at?: string | null
           workday_end?: string | null
@@ -953,6 +1021,7 @@ export type Database = {
         Row: {
           clinic_id: string
           contact_auth_email: boolean | null
+          contact_auth_email_at: string | null
           contact_auth_whatsapp: boolean | null
           copago: number | null
           created_at: string | null
@@ -960,6 +1029,8 @@ export type Database = {
           deleted_at: string | null
           document_id: string
           email: string | null
+          email_hard_bounce_count: number
+          email_invalid: boolean
           emergency_contact_name: string | null
           emergency_contact_phone: string | null
           emergency_contact_relationship: string | null
@@ -982,6 +1053,7 @@ export type Database = {
         Insert: {
           clinic_id: string
           contact_auth_email?: boolean | null
+          contact_auth_email_at?: string | null
           contact_auth_whatsapp?: boolean | null
           copago?: number | null
           created_at?: string | null
@@ -989,6 +1061,8 @@ export type Database = {
           deleted_at?: string | null
           document_id: string
           email?: string | null
+          email_hard_bounce_count?: number
+          email_invalid?: boolean
           emergency_contact_name?: string | null
           emergency_contact_phone?: string | null
           emergency_contact_relationship?: string | null
@@ -1010,6 +1084,7 @@ export type Database = {
         Update: {
           clinic_id?: string
           contact_auth_email?: boolean | null
+          contact_auth_email_at?: string | null
           contact_auth_whatsapp?: boolean | null
           copago?: number | null
           created_at?: string | null
@@ -1017,6 +1092,8 @@ export type Database = {
           deleted_at?: string | null
           document_id?: string
           email?: string | null
+          email_hard_bounce_count?: number
+          email_invalid?: boolean
           emergency_contact_name?: string | null
           emergency_contact_phone?: string | null
           emergency_contact_relationship?: string | null
@@ -1702,6 +1779,10 @@ export type Database = {
         Returns: undefined
       }
       can_view_user: { Args: { target_user_id: string }; Returns: boolean }
+      claim_auto_reminder: {
+        Args: { p_appointment_id: string; p_reminder_type?: string }
+        Returns: string
+      }
       create_clinic_onboarding: {
         Args: {
           p_country_code?: string
