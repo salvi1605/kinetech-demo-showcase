@@ -16,6 +16,9 @@ const builder = (table: string) => {
     eq: (col: string, val: any) => { op.filters.push(`${col}=${val}`); return b; },
     in: (col: string, vals: any[]) => { op.filters.push(`${col} in ${vals.join(',')}`); return b; },
     order: (col: string) => { op.filters.push(`order ${col}`); return b; },
+    gte: (col: string, val: any) => { op.filters.push(`${col}>=${val}`); return b; },
+    lt: (col: string, val: any) => { op.filters.push(`${col}<${val}`); return b; },
+    range: (from: number, to: number) => { op.filters.push(`range ${from}-${to}`); return b; },
     then: (resolve: any, reject: any) => Promise.resolve(respond(op)).then(resolve, reject),
   };
   return b;
@@ -46,6 +49,8 @@ const {
   expireWaitlistOffers,
   offerWaitlistSlot,
   resolveWaitlistOffer,
+  fetchWaitingCounts,
+  fetchWaitlistOffersForReport,
 } = await import('./waitlistStorage');
 
 const row = (id: string, queue_order: number, extra: Record<string, any> = {}) => ({
@@ -242,5 +247,50 @@ describe('confirmar, rechazar, cancelar y caducar', () => {
     rpcRespond = () => ({ data: 2, error: null });
     expect(await expireWaitlistOffers('c1', 'pr-1')).toBe(2);
     expect(calls[0]).toEqual({ kind: 'rpc', name: 'waitlist_expire_offers', args: { p_clinic_id: 'c1', p_practitioner_id: 'pr-1' } });
+  });
+});
+
+describe('indicador, historial y reporte (paso 4)', () => {
+  test('los conteos del indicador salen de una sola consulta por clínica, solo con anotaciones En espera', async () => {
+    respond = () => ({ data: [{ id: '1', practitioner_id: 'pr-1' }, { id: '2', practitioner_id: 'pr-2' }, { id: '3', practitioner_id: 'pr-1' }], error: null });
+    const counts = await fetchWaitingCounts('c1');
+    expect(ops).toHaveLength(1);
+    expect(ops[0].table).toBe('waitlist_entries');
+    expect(ops[0].filters).toEqual(['clinic_id=c1', 'status=waiting', 'order id', 'range 0-999']);
+    expect(counts).toEqual({ 'pr-1': 2, 'pr-2': 1 });
+  });
+
+  test('con más de 1000 personas en espera sigue pidiendo tandas hasta contar todas', async () => {
+    respond = op => {
+      const first = op.filters.includes('range 0-999');
+      return { data: Array.from({ length: first ? 1000 : 5 }, (_, i) => ({ id: `${i}`, practitioner_id: 'pr-1' })), error: null };
+    };
+    expect(await fetchWaitingCounts('c1')).toEqual({ 'pr-1': 1005 });
+    expect(ops).toHaveLength(2);
+  });
+
+  test('cada fila trae su historial de ofertas resueltas, aparte de la pendiente', async () => {
+    const offers = [
+      { id: 'o1', slot_date: '2026-12-10', slot_start_time: '09:00:00', slot_duration_minutes: 30, treatment_type_id: null, offered_at: '2026-12-09T12:00:00Z', expires_at: '2026-12-09T14:00:00Z', status: 'expired' },
+      { id: 'o2', slot_date: '2026-12-21', slot_start_time: '10:30:00', slot_duration_minutes: 30, treatment_type_id: null, offered_at: '2026-12-19T12:00:00Z', expires_at: '2026-12-19T14:00:00Z', status: 'pending' },
+      { id: 'o3', slot_date: '2026-12-15', slot_start_time: '11:00:00', slot_duration_minutes: 30, treatment_type_id: null, offered_at: '2026-12-14T12:00:00Z', expires_at: '2026-12-14T14:00:00Z', status: 'rejected' },
+    ];
+    respond = () => ({ data: [row('a', 10, { status: 'offered', offers }), row('b', 20)], error: null });
+    const [a, b] = await fetchWaitlistEntries('c1', 'pr-1');
+    expect(a.pendingOffer?.id).toBe('o2');
+    expect(a.offerHistory.map(h => [h.id, h.result, h.slotDate, h.slotStartTime])).toEqual([
+      ['o3', 'rejected', '2026-12-15', '11:00'],
+      ['o1', 'expired', '2026-12-10', '09:00'],
+    ]);
+    expect(b.offerHistory).toEqual([]);
+  });
+
+  test('el reporte lee las ofertas de la clínica por fecha de oferta, con el profesional solo si se filtra', async () => {
+    respond = () => ({ data: [], error: null });
+    await fetchWaitlistOffersForReport({ clinicId: 'c1', fromIso: 'A', toIso: 'B' });
+    await fetchWaitlistOffersForReport({ clinicId: 'c1', fromIso: 'A', toIso: 'B', practitionerId: 'pr-1' });
+    expect(ops[0].table).toBe('waitlist_offers');
+    expect(ops[0].filters).toEqual(['clinic_id=c1', 'offered_at>=A', 'offered_at<B', 'order id', 'range 0-999']);
+    expect(ops[1].filters).toEqual(['clinic_id=c1', 'offered_at>=A', 'offered_at<B', 'practitioner_id=pr-1', 'order id', 'range 0-999']);
   });
 });

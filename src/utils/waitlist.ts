@@ -29,6 +29,22 @@ export interface WaitlistEntry {
   patientVisible: boolean;
   /** Oferta vigente de la anotación (solo en estado «Ofrecido»). */
   pendingOffer: WaitlistPendingOffer | null;
+  /** Ofertas anteriores de esta anotación (ya resueltas), de la más reciente a la más antigua. */
+  offerHistory: WaitlistOfferHistoryItem[];
+}
+
+/** Resultado de una oferta que ya no está vigente. */
+export type WaitlistOfferResult = 'confirmed' | 'expired' | 'rejected' | 'cancelled';
+export const WAITLIST_OFFER_RESULTS: WaitlistOfferResult[] = ['confirmed', 'expired', 'rejected', 'cancelled'];
+
+/** Oferta anterior de una anotación (solo lectura). */
+export interface WaitlistOfferHistoryItem {
+  id: string;
+  slotDate: string; // YYYY-MM-DD
+  slotStartTime: string; // HH:mm
+  slotDurationMinutes: number;
+  offeredAt: string;
+  result: WaitlistOfferResult;
 }
 
 /** Oferta pendiente de un hueco. */
@@ -139,4 +155,67 @@ export const isDuplicateEntryError = (error: unknown): boolean => {
   const e = error as { code?: string; message?: string } | null;
   if (!e) return false;
   return e.code === '23505' || (e.message ?? '').includes('uq_waitlist_entries_active');
+};
+
+// ── Historial de ofertas e indicador de la agenda (paso 4) ────────────────
+
+export const offerResultLabel = (result: WaitlistOfferResult): string => {
+  switch (result) {
+    case 'confirmed': return 'Confirmado';
+    case 'expired': return 'Caducado';
+    case 'rejected': return 'Rechazado';
+    default: return 'Cancelado';
+  }
+};
+
+/** Ofertas ya resueltas de una anotación, de la más reciente a la más antigua. La pendiente no entra. */
+export const buildOfferHistory = (
+  offers: { id: string; slotDate: string; slotStartTime: string; slotDurationMinutes: number; offeredAt: string; status: string }[],
+): WaitlistOfferHistoryItem[] =>
+  offers
+    .filter(o => (WAITLIST_OFFER_RESULTS as string[]).includes(o.status))
+    .map(o => ({
+      id: o.id,
+      slotDate: o.slotDate,
+      slotStartTime: o.slotStartTime,
+      slotDurationMinutes: o.slotDurationMinutes,
+      offeredAt: o.offeredAt,
+      result: o.status as WaitlistOfferResult,
+    }))
+    .sort((a, b) => b.offeredAt.localeCompare(a.offeredAt));
+
+/** Personas en espera por profesional, a partir de las anotaciones en estado «En espera». */
+export const countWaitingByPractitioner = (
+  rows: { practitioner_id: string | null; status?: string | null }[],
+): Record<string, number> => {
+  const counts: Record<string, number> = {};
+  for (const row of rows) {
+    if (!row.practitioner_id) continue;
+    if (row.status != null && row.status !== 'waiting') continue;
+    counts[row.practitioner_id] = (counts[row.practitioner_id] ?? 0) + 1;
+  }
+  return counts;
+};
+
+export interface WaitlistIndicatorItem {
+  practitionerId: string;
+  name: string;
+  count: number;
+}
+
+/**
+ * Indicadores que ve cada rol en la agenda: el profesional solo el de su propia lista;
+ * recepción y administración, los de todos. Sin personas en espera no hay indicador.
+ */
+export const waitlistIndicatorItems = (
+  counts: Record<string, number> | null | undefined,
+  practitioners: { id: string; name: string }[],
+  role: string,
+  ownPractitionerId: string | undefined,
+): WaitlistIndicatorItem[] => {
+  if (!counts) return [];
+  const visible = role === 'health_pro' ? practitioners.filter(p => !!ownPractitionerId && p.id === ownPractitionerId) : practitioners;
+  return visible
+    .map(p => ({ practitionerId: p.id, name: p.name, count: counts[p.id] ?? 0 }))
+    .filter(item => item.count > 0);
 };

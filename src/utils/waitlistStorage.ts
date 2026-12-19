@@ -2,9 +2,13 @@ import { supabase } from '@/integrations/supabase/client';
 import { formatPatientFullName } from '@/utils/formatters';
 import { fetchResolvedAvailability } from '@/utils/availabilityVersionsStorage';
 import type { OfferContext, OfferException } from '@/utils/waitlistOffers';
+import { fetchAllRows } from '@/utils/fetchAllRows';
+import type { WaitlistReportOffer } from '@/utils/reportMetrics';
 import {
   ACTIVE_WAITLIST_STATUSES,
   DUPLICATE_ENTRY_MESSAGE,
+  buildOfferHistory,
+  countWaitingByPractitioner,
   isDuplicateEntryError,
   normalizeWeekdays,
   sortQueue,
@@ -66,6 +70,18 @@ const mapPendingOffer = (rows: any[] | null | undefined): WaitlistPendingOffer |
   };
 };
 
+const mapOfferHistory = (rows: any[] | null | undefined) =>
+  buildOfferHistory(
+    (rows ?? []).map(o => ({
+      id: o.id,
+      slotDate: o.slot_date,
+      slotStartTime: toHHmm(o.slot_start_time) as string,
+      slotDurationMinutes: o.slot_duration_minutes,
+      offeredAt: o.offered_at,
+      status: o.status,
+    })),
+  );
+
 const mapEntry = (row: any): WaitlistEntry => ({
   id: row.id,
   clinicId: row.clinic_id,
@@ -86,6 +102,7 @@ const mapEntry = (row: any): WaitlistEntry => ({
   patientEmailConsent: row.patient?.contact_auth_email === true,
   patientVisible: !!row.patient,
   pendingOffer: mapPendingOffer(row.offers),
+  offerHistory: mapOfferHistory(row.offers),
 });
 
 const preferenceColumns = (values: WaitlistPreferenceValues) => ({
@@ -108,6 +125,42 @@ export const fetchWaitlistEntries = async (clinicId: string, practitionerId: str
   if (error) throw error;
   return sortQueue((data ?? []).map(mapEntry));
 };
+
+/**
+ * Personas en espera por profesional (solo anotaciones «En espera»), con una única consulta por clínica.
+ * La base ya limita al profesional a su propia lista.
+ */
+export const fetchWaitingCounts = async (clinicId: string): Promise<Record<string, number>> => {
+  const rows = await fetchAllRows<{ practitioner_id: string }>((from, to) =>
+    supabase
+      .from('waitlist_entries')
+      .select('id, practitioner_id')
+      .eq('clinic_id', clinicId)
+      .eq('status', 'waiting')
+      .order('id')
+      .range(from, to),
+  );
+  return countWaitingByPractitioner(rows);
+};
+
+/** Ofertas hechas en un período (por fecha y hora de la oferta), para el reporte de lista de espera. */
+export const fetchWaitlistOffersForReport = async (input: {
+  clinicId: string;
+  /** Inicio del período (incluido) y fin (excluido), en ISO. */
+  fromIso: string;
+  toIso: string;
+  practitionerId?: string;
+}): Promise<WaitlistReportOffer[]> =>
+  fetchAllRows<WaitlistReportOffer>((from, to) => {
+    let q = supabase
+      .from('waitlist_offers')
+      .select('id, practitioner_id, status, offered_at, responded_at, appointment_id')
+      .eq('clinic_id', input.clinicId)
+      .gte('offered_at', input.fromIso)
+      .lt('offered_at', input.toIso);
+    if (input.practitionerId) q = q.eq('practitioner_id', input.practitionerId);
+    return q.order('id').range(from, to);
+  });
 
 /** Anota a un paciente. Si ya tiene una anotación activa con ese profesional lanza WaitlistDuplicateError. */
 export const createWaitlistEntry = async (input: CreateWaitlistEntryInput): Promise<void> => {

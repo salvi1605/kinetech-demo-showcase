@@ -196,3 +196,118 @@ export function calculatePractitionerPatients(
     practitioners: practitionerGroups,
   };
 }
+
+// ─── Lista de espera ───
+
+export interface WaitlistReportOffer {
+  id: string;
+  practitioner_id: string | null;
+  status: string;
+  offered_at: string;
+  responded_at: string | null;
+  appointment_id: string | null;
+}
+
+export interface WaitlistReportPractitionerRow {
+  practitionerId: string | null;
+  practitionerName: string;
+  isInactive: boolean;
+  color: string | null;
+  offers: number;
+  recovered: number;
+  rejected: number;
+  expired: number;
+  avgResponseMinutes: number | null;
+}
+
+export interface WaitlistReportSummary {
+  totalOffers: number;
+  /** Huecos recuperados: ofertas confirmadas (cada una creó su turno). */
+  recovered: number;
+  rejected: number;
+  expired: number;
+  /** Canceladas por la clínica: no son respuesta ni caducidad. */
+  cancelled: number;
+  /** Todavía dentro de las 2 horas, sin respuesta. */
+  pending: number;
+  /** Promedio de responded_at − offered_at en confirmadas y rechazadas; null sin respuestas. */
+  avgResponseMinutes: number | null;
+  respondedCount: number;
+  practitioners: WaitlistReportPractitionerRow[];
+}
+
+/** Límites del período para columnas con fecha y hora: desde el inicio de dateFrom hasta el inicio del día siguiente a dateTo (excluido). */
+export function reportPeriodBounds(dateFrom: string, dateTo: string): { fromIso: string; toIso: string } {
+  const [fy, fm, fd] = dateFrom.split('-').map(Number);
+  const [ty, tm, td] = dateTo.split('-').map(Number);
+  return {
+    fromIso: new Date(fy, fm - 1, fd).toISOString(),
+    toIso: new Date(ty, tm - 1, td + 1).toISOString(),
+  };
+}
+
+const responseMinutes = (offer: WaitlistReportOffer): number | null => {
+  if (offer.status !== 'confirmed' && offer.status !== 'rejected') return null;
+  if (!offer.responded_at) return null;
+  const ms = new Date(offer.responded_at).getTime() - new Date(offer.offered_at).getTime();
+  return Number.isFinite(ms) && ms >= 0 ? ms / 60000 : null;
+};
+
+const average = (values: number[]): number | null =>
+  values.length === 0 ? null : values.reduce((sum, v) => sum + v, 0) / values.length;
+
+export function calculateWaitlistReport(
+  offers: WaitlistReportOffer[],
+  practitioners: PractitionerPatientsCatalogItem[],
+): WaitlistReportSummary {
+  const catalog = new Map(practitioners.map(p => [p.id, p]));
+  const count = (list: WaitlistReportOffer[], status: string) => list.filter(o => o.status === status).length;
+  const times = (list: WaitlistReportOffer[]) => list.map(responseMinutes).filter((m): m is number => m !== null);
+
+  const byPractitioner = new Map<string | null, WaitlistReportOffer[]>();
+  for (const offer of offers) {
+    const key = offer.practitioner_id ?? null;
+    byPractitioner.set(key, [...(byPractitioner.get(key) ?? []), offer]);
+  }
+
+  const rows: WaitlistReportPractitionerRow[] = Array.from(byPractitioner.entries())
+    .map(([practitionerId, list]) => {
+      const info = practitionerId ? catalog.get(practitionerId) : undefined;
+      return {
+        practitionerId,
+        practitionerName: info?.name ?? UNKNOWN_PRACTITIONER_LABEL,
+        isInactive: info ? info.is_active === false : false,
+        color: info?.color ?? null,
+        offers: list.length,
+        recovered: count(list, 'confirmed'),
+        rejected: count(list, 'rejected'),
+        expired: count(list, 'expired'),
+        avgResponseMinutes: average(times(list)),
+      };
+    })
+    .sort((a, b) => a.practitionerName.localeCompare(b.practitionerName, 'es'));
+
+  const allTimes = times(offers);
+  return {
+    totalOffers: offers.length,
+    recovered: count(offers, 'confirmed'),
+    rejected: count(offers, 'rejected'),
+    expired: count(offers, 'expired'),
+    cancelled: count(offers, 'cancelled'),
+    pending: count(offers, 'pending'),
+    avgResponseMinutes: average(allTimes),
+    respondedCount: allTimes.length,
+    practitioners: rows,
+  };
+}
+
+/** "45 min", "1 h 25 min", "2 h"; sin respuestas, "—". */
+export function formatResponseTime(minutes: number | null): string {
+  if (minutes === null || !Number.isFinite(minutes)) return '—';
+  const total = Math.round(minutes);
+  if (total < 1) return 'Menos de 1 min';
+  if (total < 60) return `${total} min`;
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return m === 0 ? `${h} h` : `${h} h ${m} min`;
+}

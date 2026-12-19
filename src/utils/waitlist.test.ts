@@ -2,6 +2,10 @@
 import { describe, expect, test } from 'bun:test';
 import {
   DUPLICATE_ENTRY_MESSAGE,
+  buildOfferHistory,
+  countWaitingByPractitioner,
+  offerResultLabel,
+  waitlistIndicatorItems,
   hasActiveEntry,
   isDuplicateEntryError,
   normalizeWeekdays,
@@ -104,5 +108,63 @@ describe('duplicado', () => {
     expect(isDuplicateEntryError({ code: '42501', message: 'new row violates row-level security policy' })).toBe(false);
     expect(isDuplicateEntryError(null)).toBe(false);
     expect(DUPLICATE_ENTRY_MESSAGE).toBe('Este paciente ya está en la lista de espera de este profesional.');
+  });
+});
+
+describe('indicador de la agenda (paso 4)', () => {
+  const pros = [{ id: 'pr-1', name: 'Lic. Ana' }, { id: 'pr-2', name: 'Lic. Bruno' }, { id: 'pr-3', name: 'Lic. Carla' }];
+
+  test('cuenta por profesional solo las anotaciones En espera', () => {
+    expect(countWaitingByPractitioner([
+      { practitioner_id: 'pr-1', status: 'waiting' },
+      { practitioner_id: 'pr-1', status: 'waiting' },
+      { practitioner_id: 'pr-1', status: 'offered' },
+      { practitioner_id: 'pr-2', status: 'removed' },
+      { practitioner_id: 'pr-3', status: 'waiting' },
+      { practitioner_id: null, status: 'waiting' },
+    ])).toEqual({ 'pr-1': 2, 'pr-3': 1 });
+  });
+
+  test('las filas que ya vienen filtradas por estado se cuentan todas', () => {
+    expect(countWaitingByPractitioner([{ practitioner_id: 'pr-2' }, { practitioner_id: 'pr-2' }])).toEqual({ 'pr-2': 2 });
+  });
+
+  test('recepción y administración ven los indicadores de todos, sin los que no tienen a nadie', () => {
+    for (const role of ['receptionist', 'admin_clinic', 'tenant_owner', 'super_admin']) {
+      expect(waitlistIndicatorItems({ 'pr-1': 2, 'pr-3': 1 }, pros, role, undefined)).toEqual([
+        { practitionerId: 'pr-1', name: 'Lic. Ana', count: 2 },
+        { practitionerId: 'pr-3', name: 'Lic. Carla', count: 1 },
+      ]);
+    }
+  });
+
+  test('el profesional solo ve el indicador de su propia lista', () => {
+    expect(waitlistIndicatorItems({ 'pr-1': 2, 'pr-3': 1 }, pros, 'health_pro', 'pr-3')).toEqual([
+      { practitionerId: 'pr-3', name: 'Lic. Carla', count: 1 },
+    ]);
+    expect(waitlistIndicatorItems({ 'pr-1': 2 }, pros, 'health_pro', 'pr-3')).toEqual([]);
+    expect(waitlistIndicatorItems({ 'pr-1': 2 }, pros, 'health_pro', undefined)).toEqual([]);
+  });
+
+  test('si nadie espera o los conteos no cargaron, no hay indicador', () => {
+    expect(waitlistIndicatorItems({}, pros, 'receptionist', undefined)).toEqual([]);
+    expect(waitlistIndicatorItems(undefined, pros, 'receptionist', undefined)).toEqual([]);
+  });
+});
+
+describe('historial de ofertas por anotación (paso 4)', () => {
+  const offer = (id: string, status: string, offeredAt: string) =>
+    ({ id, slotDate: '2026-12-21', slotStartTime: '10:00', slotDurationMinutes: 30, offeredAt, status });
+
+  test('deja fuera la oferta pendiente y ordena de la más reciente a la más antigua', () => {
+    const history = buildOfferHistory([
+      offer('a', 'expired', '2026-12-10T10:00:00Z'),
+      offer('b', 'pending', '2026-12-19T10:00:00Z'),
+      offer('c', 'rejected', '2026-12-15T10:00:00Z'),
+      offer('d', 'cancelled', '2026-12-12T10:00:00Z'),
+      offer('e', 'confirmed', '2026-12-18T10:00:00Z'),
+    ]);
+    expect(history.map(h => h.id)).toEqual(['e', 'c', 'd', 'a']);
+    expect(history.map(h => offerResultLabel(h.result))).toEqual(['Confirmado', 'Rechazado', 'Cancelado', 'Caducado']);
   });
 });

@@ -3,7 +3,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { useApp } from '@/contexts/AppContext';
 import { format, eachDayOfInterval, eachWeekOfInterval, startOfWeek, endOfWeek, eachMonthOfInterval, startOfMonth, endOfMonth } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { calculateAppointmentBreakdown, calculatePractitionerPatients } from '@/utils/reportMetrics';
+import { calculateAppointmentBreakdown, calculatePractitionerPatients, calculateWaitlistReport, reportPeriodBounds } from '@/utils/reportMetrics';
+import { fetchWaitlistOffersForReport } from '@/utils/waitlistStorage';
 import { fetchAllRows } from '@/utils/fetchAllRows';
 import { resolveAvailability } from '@/utils/availabilityResolver';
 import { fetchResolverVersions } from '@/utils/availabilityVersionsStorage';
@@ -453,6 +454,36 @@ export function usePractitionerPatientsReport(filters: ReportFilters) {
         appointments,
         (practitioners || []).map(p => ({ id: p.id, name: p.display_name, color: p.color, is_active: p.is_active })),
         treatments || [],
+      );
+    },
+  });
+}
+
+// ─── 6. Lista de espera ───
+export function useWaitlistReport(filters: ReportFilters) {
+  const { state } = useApp();
+  const clinicId = state.currentClinicId;
+
+  return useQuery({
+    queryKey: ['report-waitlist', clinicId, filters.dateFrom, filters.dateTo, filters.practitionerId ?? null],
+    enabled: !!clinicId && !!filters.dateFrom && !!filters.dateTo,
+    queryFn: async () => {
+      const offers = await fetchWaitlistOffersForReport({
+        clinicId: clinicId!,
+        ...reportPeriodBounds(filters.dateFrom, filters.dateTo),
+        practitionerId: filters.practitionerId,
+      });
+
+      // Catálogo completo (incluye inactivos) para nombrar ofertas históricas
+      const { data: practitioners, error } = await supabase
+        .from('practitioners')
+        .select('id, display_name, color, is_active')
+        .eq('clinic_id', clinicId!);
+      if (error) throw error;
+
+      return calculateWaitlistReport(
+        offers,
+        (practitioners || []).map(p => ({ id: p.id, name: p.display_name, color: p.color, is_active: p.is_active })),
       );
     },
   });

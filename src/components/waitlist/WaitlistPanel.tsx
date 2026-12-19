@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, Clock, ListOrdered, Loader2, MailX, Pencil, Plus, RefreshCw, Send, UserMinus, X } from 'lucide-react';
+import { Check, ChevronDown, Clock, History, ListOrdered, Loader2, MailX, Pencil, Plus, RefreshCw, Send, UserMinus, X } from 'lucide-react';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -12,9 +12,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton';
 import type { Patient, UserRole } from '@/contexts/AppContext';
 import { useToast } from '@/hooks/use-toast';
-import { useWaitlist, waitlistKey } from '@/hooks/useWaitlist';
+import { useWaitlist, waitlistCountsKey, waitlistKey } from '@/hooks/useWaitlist';
 import { cn } from '@/lib/utils';
-import { summarizePreference, waitlistStatusLabel, type WaitlistEntry } from '@/utils/waitlist';
+import { offerResultLabel, summarizePreference, waitlistStatusLabel, type WaitlistEntry } from '@/utils/waitlist';
 import { formatOfferDeadline, formatOfferSlot } from '@/utils/waitlistOffers';
 import {
   WaitlistEntryNotActiveError,
@@ -62,10 +62,14 @@ export const resolveWaitlistPractitionerId = (
   selectedPractitionerId: string | undefined,
 ): string | undefined => (role === 'health_pro' ? ownPractitionerId : selectedPractitionerId);
 
+const pad = (n: number) => String(n).padStart(2, '0');
 const formatEntryDate = (iso: string) => {
   const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, '0');
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+};
+const formatEntryDateTime = (iso: string) => {
+  const d = new Date(iso);
+  return `${formatEntryDate(iso)} a las ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
 interface WaitlistPanelProps {
@@ -78,6 +82,8 @@ interface WaitlistPanelProps {
   /** Profesional vinculado al usuario (solo para el rol profesional). */
   ownPractitionerId?: string;
   currentUserId: string | null;
+  /** Pedido de abrir la lista de un profesional (desde el indicador de la agenda). */
+  focusRequest?: { practitionerId: string; at: number } | null;
   onClose: () => void;
   className?: string;
 }
@@ -92,6 +98,7 @@ export function WaitlistPanel({
   filterPractitionerId,
   ownPractitionerId,
   currentUserId,
+  focusRequest,
   onClose,
   className,
 }: WaitlistPanelProps) {
@@ -104,6 +111,18 @@ export function WaitlistPanel({
   useEffect(() => {
     if (filterPractitionerId) setSelectedId(filterPractitionerId);
   }, [filterPractitionerId]);
+  // El indicador de la agenda abre la lista del profesional elegido (gana sobre el filtro).
+  useEffect(() => {
+    if (focusRequest?.practitionerId) setSelectedId(focusRequest.practitionerId);
+  }, [focusRequest]);
+  const [historyOpen, setHistoryOpen] = useState<Set<string>>(new Set());
+  const toggleHistory = (entryId: string) =>
+    setHistoryOpen(prev => {
+      const next = new Set(prev);
+      if (next.has(entryId)) next.delete(entryId);
+      else next.add(entryId);
+      return next;
+    });
 
   const practitionerId = resolveWaitlistPractitionerId(userRole, ownPractitionerId, selectedId);
   const practitionerName = practitioners.find(p => p.id === practitionerId)?.name;
@@ -118,7 +137,13 @@ export function WaitlistPanel({
   const [resolving, setResolving] = useState(false);
 
   const refresh = useCallback(
-    (id: string | undefined) => queryClient.invalidateQueries({ queryKey: waitlistKey(clinicId, id) }),
+    async (id: string | undefined) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: waitlistKey(clinicId, id) }),
+        // El indicador de la agenda cuenta las mismas anotaciones.
+        queryClient.invalidateQueries({ queryKey: waitlistCountsKey(clinicId) }),
+      ]);
+    },
     [queryClient, clinicId],
   );
 
@@ -312,6 +337,42 @@ export function WaitlistPanel({
                 )}
               </div>
             </div>
+            {entry.offerHistory.length > 0 && (
+              <div className="pt-2">
+                <Button
+                  variant="ghost"
+                  className="h-11 w-full justify-between px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                  aria-expanded={historyOpen.has(entry.id)}
+                  aria-controls={`waitlist-history-${entry.id}`}
+                  aria-label={`Ofertas anteriores de ${entry.patientName}: ${entry.offerHistory.length}`}
+                  onClick={() => toggleHistory(entry.id)}
+                >
+                  <span className="flex items-center gap-1.5">
+                    <History className="h-3.5 w-3.5" aria-hidden="true" />
+                    Ofertas anteriores ({entry.offerHistory.length})
+                  </span>
+                  <ChevronDown
+                    className={cn('h-4 w-4 transition-transform', historyOpen.has(entry.id) && 'rotate-180')}
+                    aria-hidden="true"
+                  />
+                </Button>
+                {historyOpen.has(entry.id) && (
+                  <ul id={`waitlist-history-${entry.id}`} className="space-y-1.5 pt-1" data-testid="waitlist-history">
+                    {entry.offerHistory.map(item => (
+                      <li key={item.id} className="rounded-md bg-muted/50 px-2 py-1.5 text-xs">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="font-medium">{formatOfferSlot(item)}</span>
+                          <Badge variant={item.result === 'confirmed' ? 'default' : 'outline'} className="shrink-0">
+                            {offerResultLabel(item.result)}
+                          </Badge>
+                        </div>
+                        <p className="text-muted-foreground">Ofrecido el {formatEntryDateTime(item.offeredAt)}</p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
             {entry.status === 'waiting' && (
               <div className="pt-2">
                 <Button

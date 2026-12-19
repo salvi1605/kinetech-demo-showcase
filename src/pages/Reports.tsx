@@ -14,6 +14,7 @@ import ProductivityReport from '@/components/reports/ProductivityReport';
 import TreatmentReport from '@/components/reports/TreatmentReport';
 import ComplianceReport from '@/components/reports/ComplianceReport';
 import PractitionerPatientsReport from '@/components/reports/PractitionerPatientsReport';
+import WaitlistReport from '@/components/reports/WaitlistReport';
 
 export default function Reports() {
   return (
@@ -42,6 +43,7 @@ function ReportsContent() {
     treatments: 'Sesiones por Tratamiento',
     compliance: 'Cumplimiento Historias Clínicas',
     patients: 'Pacientes por Profesional',
+    waitlist: 'Lista de Espera',
   };
 
   return (
@@ -106,6 +108,7 @@ function ReportsContent() {
             <TabsTrigger value="treatments" className="flex-1 min-w-[120px]">Tratamientos</TabsTrigger>
             <TabsTrigger value="compliance" className="flex-1 min-w-[120px]">Cumplimiento</TabsTrigger>
             <TabsTrigger value="patients" className="flex-1 min-w-[120px]">Pacientes por profesional</TabsTrigger>
+            <TabsTrigger value="waitlist" className="flex-1 min-w-[120px]">Lista de espera</TabsTrigger>
           </TabsList>
 
           <TabsContent value="operational">
@@ -135,6 +138,14 @@ function ReportsContent() {
 
           <TabsContent value="patients">
             <PractitionerPatientsReport
+              dateFrom={dateFrom}
+              dateTo={dateTo}
+              practitionerId={practitionerId && practitionerId !== 'all' ? practitionerId : undefined}
+            />
+          </TabsContent>
+
+          <TabsContent value="waitlist">
+            <WaitlistReport
               dateFrom={dateFrom}
               dateTo={dateTo}
               practitionerId={practitionerId && practitionerId !== 'all' ? practitionerId : undefined}

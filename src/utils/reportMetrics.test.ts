@@ -2,6 +2,10 @@
 import { describe, expect, test } from 'bun:test';
 import {
   calculatePractitionerPatients,
+  calculateWaitlistReport,
+  formatResponseTime,
+  reportPeriodBounds,
+  type WaitlistReportOffer,
   UNCLASSIFIED_TREATMENT_LABEL,
   UNKNOWN_PRACTITIONER_LABEL,
   type PractitionerPatientsAppointment,
@@ -116,5 +120,80 @@ describe('fetchAllRows', () => {
   test('propagates query errors instead of returning partial counts', async () => {
     const failure = { message: 'fallo' };
     await expect(fetchAllRows(async () => ({ data: null, error: failure }))).rejects.toBe(failure);
+  });
+});
+
+describe('reporte de lista de espera', () => {
+  let seq = 0;
+  const offer = (pro: string, status: string, offeredAt: string, respondedAt: string | null = null): WaitlistReportOffer => ({
+    id: `o${++seq}`, practitioner_id: pro, status, offered_at: offeredAt, responded_at: respondedAt,
+    appointment_id: status === 'confirmed' ? `apt-${seq}` : null,
+  });
+  const offers = [
+    offer('pro-a', 'confirmed', '2026-12-01T10:00:00Z', '2026-12-01T10:30:00Z'), // 30 min
+    offer('pro-a', 'rejected', '2026-12-02T10:00:00Z', '2026-12-02T11:30:00Z'), // 90 min
+    offer('pro-a', 'expired', '2026-12-03T10:00:00Z'),
+    offer('pro-a', 'cancelled', '2026-12-04T10:00:00Z'),
+    offer('pro-b', 'confirmed', '2026-12-05T10:00:00Z', '2026-12-05T10:15:00Z'), // 15 min
+    offer('pro-b', 'expired', '2026-12-06T10:00:00Z'),
+    offer('pro-b', 'pending', '2026-12-07T10:00:00Z'),
+  ];
+
+  test('huecos recuperados, rechazadas y caducadas son conteos por estado', () => {
+    const r = calculateWaitlistReport(offers, practitioners);
+    expect(r.totalOffers).toBe(7);
+    expect(r.recovered).toBe(2);
+    expect(r.rejected).toBe(1);
+    expect(r.expired).toBe(2);
+  });
+
+  test('las canceladas y las pendientes no cuentan como respuesta ni como caducadas', () => {
+    const r = calculateWaitlistReport(offers, practitioners);
+    expect(r.cancelled).toBe(1);
+    expect(r.pending).toBe(1);
+    expect(r.respondedCount).toBe(3);
+    expect(r.recovered + r.rejected + r.expired + r.cancelled + r.pending).toBe(r.totalOffers);
+  });
+
+  test('el tiempo medio promedia responded_at − offered_at de confirmadas y rechazadas', () => {
+    const r = calculateWaitlistReport(offers, practitioners);
+    expect(r.avgResponseMinutes).toBe(45); // (30 + 90 + 15) / 3
+    expect(formatResponseTime(r.avgResponseMinutes)).toBe('45 min');
+  });
+
+  test('una cancelada con fecha de respuesta no entra en el promedio', () => {
+    const r = calculateWaitlistReport(
+      [offer('pro-a', 'cancelled', '2026-12-01T10:00:00Z', '2026-12-01T10:05:00Z'), offer('pro-a', 'confirmed', '2026-12-01T10:00:00Z', '2026-12-01T11:00:00Z')],
+      practitioners,
+    );
+    expect(r.avgResponseMinutes).toBe(60);
+    expect(r.respondedCount).toBe(1);
+  });
+
+  test('desglose por profesional, con inactivos marcados y ordenado por nombre', () => {
+    const r = calculateWaitlistReport(offers, practitioners);
+    expect(r.practitioners.map(p => [p.practitionerName, p.isInactive, p.offers, p.recovered, p.rejected, p.expired, p.avgResponseMinutes])).toEqual([
+      ['Lic. Ana', false, 4, 1, 1, 1, 60],
+      ['Lic. Bruno', true, 3, 1, 0, 1, 15],
+    ]);
+  });
+
+  test('sin ofertas todo queda en cero y sin tiempo medio', () => {
+    const r = calculateWaitlistReport([], practitioners);
+    expect(r).toMatchObject({ totalOffers: 0, recovered: 0, rejected: 0, expired: 0, avgResponseMinutes: null, practitioners: [] });
+    expect(formatResponseTime(r.avgResponseMinutes)).toBe('—');
+  });
+
+  test('el tiempo se muestra en minutos u horas', () => {
+    expect(formatResponseTime(0.2)).toBe('Menos de 1 min');
+    expect(formatResponseTime(59.4)).toBe('59 min');
+    expect(formatResponseTime(85)).toBe('1 h 25 min');
+    expect(formatResponseTime(120)).toBe('2 h');
+  });
+
+  test('el período incluye el día «hasta» completo', () => {
+    const { fromIso, toIso } = reportPeriodBounds('2026-12-01', '2026-12-31');
+    expect(new Date(fromIso).getTime()).toBe(new Date(2026, 11, 1).getTime());
+    expect(new Date(toIso).getTime()).toBe(new Date(2027, 0, 1).getTime());
   });
 });

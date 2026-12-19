@@ -62,6 +62,9 @@ import { useFirstVisitPatients } from '@/hooks/useFirstVisitPatients';
 import { PendingNotesHealthProBanner } from '@/components/calendar/PendingNotesHealthProBanner';
 import { PendingNotesAdminBanner } from '@/components/calendar/PendingNotesAdminBanner';
 import { WaitlistPanel } from '@/components/waitlist/WaitlistPanel';
+import { WaitlistIndicator } from '@/components/waitlist/WaitlistIndicator';
+import { useWaitlistCounts } from '@/hooks/useWaitlist';
+import { waitlistIndicatorItems } from '@/utils/waitlist';
 
 const WEEKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
 const MOBILE_WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie'];
@@ -155,6 +158,15 @@ export const Calendar = () => {
   const [preselectedPatientId, setPreselectedPatientId] = useState<string | null>(null);
   const [currentPractitionerId, setCurrentPractitionerId] = useState<string | undefined>();
   const [showWaitlist, setShowWaitlist] = useState(false);
+  const [waitlistFocus, setWaitlistFocus] = useState<{ practitionerId: string; at: number } | null>(null);
+  // Indicador de lista de espera: una sola consulta de conteos por clínica.
+  const { data: waitlistCounts } = useWaitlistCounts(state.currentClinicId);
+  const openWaitlistFor = (practitionerId: string) => {
+    setWaitlistFocus({ practitionerId, at: Date.now() });
+    setShowWaitlist(true);
+    // En pantallas angostas el panel queda arriba de la grilla: lo acerca a la vista.
+    requestAnimationFrame(() => document.getElementById('waitlist-panel')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+  };
 
   // Resolve current user's practitioner ID for health_pro banner
   useEffect(() => {
@@ -1162,6 +1174,11 @@ export const Calendar = () => {
           )}
         </div>
         
+        <WaitlistIndicator
+          items={waitlistIndicatorItems(waitlistCounts, state.practitioners, state.userRole, currentPractitionerId)}
+          onOpen={openWaitlistFor}
+        />
+
         {agendaBanner?.type === 'error' && (
           <div className="w-full mt-2 text-sm font-medium text-red-600">
             {agendaBanner.text}
@@ -1289,6 +1306,7 @@ export const Calendar = () => {
             filterPractitionerId={state.filterPractitionerId}
             ownPractitionerId={currentPractitionerId}
             currentUserId={state.currentUserId || null}
+            focusRequest={waitlistFocus}
             onClose={() => setShowWaitlist(false)}
           />
         </div>
