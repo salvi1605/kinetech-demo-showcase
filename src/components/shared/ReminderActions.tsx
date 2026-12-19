@@ -45,7 +45,7 @@ const ACTIONS: { key: ReminderAction; label: string; icon: typeof Bell; waTitle:
   { key: 'upcoming', label: 'Enviar próximos turnos', icon: CalendarDays, waTitle: 'Próximos turnos por WhatsApp' },
 ];
 
-const WA_CONSENT_REASON = 'El paciente no autorizó recibir WhatsApp. Habilitalo desde su ficha.';
+const WA_CONSENT_REASON = 'El paciente no autorizó recibir WhatsApp. Habilítalo desde su ficha.';
 
 export const ReminderActions = ({
   patientFirstName,

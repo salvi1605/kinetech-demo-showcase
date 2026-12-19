@@ -356,7 +356,7 @@ export default function SuperAdminDashboard() {
     try {
       await supabase.auth.signOut();
       dispatch({ type: 'LOGOUT' });
-      toast({ title: 'Sesión cerrada', description: 'Volvé a iniciar sesión cuando quieras.' });
+      toast({ title: 'Sesión cerrada', description: 'Vuelve a iniciar sesión cuando quieras.' });
       navigate('/login', { replace: true });
     } catch (error) {
       console.error('Error al cerrar sesión:', error);

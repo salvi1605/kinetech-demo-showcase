@@ -392,7 +392,7 @@ export function EditClinicForm({ clinic, settings, onSuccess }: EditClinicFormPr
                   <FormControl>
                     <Textarea
                       rows={3}
-                      placeholder="Ej: Llegá 10 minutos antes con ropa cómoda."
+                      placeholder="Ej: Llega 10 minutos antes con ropa cómoda."
                       {...field}
                     />
                   </FormControl>
@@ -578,7 +578,7 @@ export function EditClinicForm({ clinic, settings, onSuccess }: EditClinicFormPr
           <CardHeader>
             <CardTitle>Recordatorios por correo</CardTitle>
             <CardDescription>
-              Habilitá el envío manual de "Información del turno" a pacientes.
+              Habilita el envío manual de "Información del turno" a pacientes.
               No activa ningún envío automático.
             </CardDescription>
           </CardHeader>
@@ -665,7 +665,7 @@ export function EditClinicForm({ clinic, settings, onSuccess }: EditClinicFormPr
                   <FormControl>
                     <Textarea
                       rows={3}
-                      placeholder="Ej: Recordá traer tu orden médica actualizada."
+                      placeholder="Ej: Recuerda traer tu orden médica actualizada."
                       {...field}
                     />
                   </FormControl>

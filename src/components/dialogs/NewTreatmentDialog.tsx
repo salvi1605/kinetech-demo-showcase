@@ -162,7 +162,7 @@ export const NewTreatmentDialog = ({ open, onOpenChange }: Props) => {
                 )}
               </div>
               {selectedPractitioners.length === 0 && (
-                <p className="text-xs text-muted-foreground">Si no seleccionás ninguno, todos los profesionales podrán realizar este tratamiento.</p>
+                <p className="text-xs text-muted-foreground">Si no seleccionas ninguno, todos los profesionales podrán realizar este tratamiento.</p>
               )}
             </div>
 

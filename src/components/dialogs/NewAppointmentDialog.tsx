@@ -187,7 +187,7 @@ export const NewAppointmentDialog = ({ open, onOpenChange, selectedSlot, presele
       if (subSlot === null) {
         toast({
           title: "Horario completo",
-          description: "No quedan sub-turnos libres en ese horario. Elegí otro horario.",
+          description: "No quedan sub-turnos libres en ese horario. Elige otro horario.",
           variant: "destructive"
         });
         setIsSubmitting(false);

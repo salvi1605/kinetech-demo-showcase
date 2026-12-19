@@ -577,7 +577,7 @@ export const MassCreateAppointmentDialog = ({ open, onOpenChange, selectedSlotKe
           <AlertDialogHeader>
             <AlertDialogTitle>Citas creadas</AlertDialogTitle>
             <AlertDialogDescription>
-              Se crearon {emailPromptCount} citas para {emailPromptPatient ? formatPatientFullName(emailPromptPatient) : 'el paciente'}. ¿Querés enviar las citas futuras por email?
+              Se crearon {emailPromptCount} citas para {emailPromptPatient ? formatPatientFullName(emailPromptPatient) : 'el paciente'}. ¿Quieres enviar las citas futuras por email?
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

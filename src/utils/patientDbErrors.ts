@@ -93,7 +93,7 @@ export function parsePatientDbError(error: unknown): ParsedPatientDbError {
         section: 'identificacion',
         fieldMessage: 'El DNI no puede estar vacío.',
         toastTitle: 'DNI obligatorio',
-        toastDescription: 'Ingresá un DNI válido para el paciente.',
+        toastDescription: 'Ingresa un DNI válido para el paciente.',
       };
     }
     if (combined.includes('patients_phone_not_blank')) {
@@ -102,7 +102,7 @@ export function parsePatientDbError(error: unknown): ParsedPatientDbError {
         section: 'identificacion',
         fieldMessage: 'El teléfono no puede estar vacío.',
         toastTitle: 'Teléfono obligatorio',
-        toastDescription: 'Ingresá un teléfono de contacto válido.',
+        toastDescription: 'Ingresa un teléfono de contacto válido.',
       };
     }
     if (combined.includes('patients_date_of_birth_not_future')) {
@@ -133,7 +133,7 @@ export function parsePatientDbError(error: unknown): ParsedPatientDbError {
         section: FIELD_SECTION[field],
         fieldMessage: `${label} es obligatorio.`,
         toastTitle: `${label} obligatorio`,
-        toastDescription: `Completá el campo "${label}" antes de guardar.`,
+        toastDescription: `Completa el campo "${label}" antes de guardar.`,
       };
     }
   }
@@ -141,6 +141,6 @@ export function parsePatientDbError(error: unknown): ParsedPatientDbError {
   // Fallback genérico.
   return {
     toastTitle: 'No se pudo guardar el paciente',
-    toastDescription: rawMessage || 'Ocurrió un error inesperado. Revisá los datos e intentá nuevamente.',
+    toastDescription: rawMessage || 'Ocurrió un error inesperado. Revisa los datos e intenta nuevamente.',
   };
 }

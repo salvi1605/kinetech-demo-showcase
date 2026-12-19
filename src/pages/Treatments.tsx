@@ -30,7 +30,7 @@ export default function Treatments() {
             Tratamientos
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Gestiona los tipos de tratamiento y vinculalos a profesionales
+            Gestiona los tipos de tratamiento y vincúlalos a profesionales
           </p>
         </div>
         <RoleGuard allowedRoles={['admin_clinic', 'tenant_owner']}>
@@ -70,7 +70,7 @@ export default function Treatments() {
             {search ? 'No se encontraron tratamientos' : 'Sin tratamientos configurados'}
           </h3>
           <p className="text-sm text-muted-foreground mt-1">
-            {search ? 'Probá con otro término de búsqueda' : 'Creá un tratamiento para empezar'}
+            {search ? 'Prueba con otro término de búsqueda' : 'Crea un tratamiento para empezar'}
           </p>
         </div>
       ) : (

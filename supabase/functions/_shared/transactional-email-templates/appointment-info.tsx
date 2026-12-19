@@ -145,8 +145,8 @@ export const template = {
     clinicName: 'AgendixPro Demo',
     clinicAddress: 'Av. Siempre Viva 123, Buenos Aires',
     clinicPhone: '+54 11 1234-5678',
-    appointmentInstructions: 'Llegá 10 minutos antes con ropa cómoda.',
-    customMessage: 'Recordá traer tu orden médica actualizada.',
+    appointmentInstructions: 'Llega 10 minutos antes con ropa cómoda.',
+    customMessage: 'Recuerda traer tu orden médica actualizada.',
     notes: 'Sesión de control post-quirúrgico.',
   },
 } satisfies TemplateEntry

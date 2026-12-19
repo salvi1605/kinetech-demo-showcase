@@ -312,9 +312,9 @@ export const PatientDetailTabs = () => {
   const emailChannelBlockedReason = !emailRemindersEnabled
     ? 'El envío de emails está desactivado en la configuración de la clínica.'
     : !patientEmailConsent
-      ? 'El paciente no autorizó recibir emails. Habilitalo desde su ficha.'
+      ? 'El paciente no autorizó recibir emails. Habilítalo desde su ficha.'
       : !patientHasEmail
-        ? 'El paciente no tiene email registrado. Cargalo desde su ficha.'
+        ? 'El paciente no tiene email registrado. Cárgalo desde su ficha.'
         : null;
   const futureScheduled = patientAppointments
     .filter((apt) => apt.status === 'scheduled')

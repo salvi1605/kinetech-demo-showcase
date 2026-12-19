@@ -138,7 +138,7 @@ export const PractitionerTreatmentEditor = ({
       {/* Treatment checklist */}
       {activeTreatments.length === 0 ? (
         <p className="text-sm text-muted-foreground text-center py-4">
-          No hay tratamientos configurados. Creá uno nuevo.
+          No hay tratamientos configurados. Crea uno nuevo.
         </p>
       ) : (
         <div className="space-y-2 max-h-48 overflow-y-auto border rounded-lg p-3">

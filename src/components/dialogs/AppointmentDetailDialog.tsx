@@ -505,9 +505,9 @@ ${format(new Date(), 'dd/MM/yyyy HH:mm')}
   const patientHasEmail = !!patient?.email?.trim();
   const patientEmailConsent = !!patient?.seguro?.contactAuth?.email;
   const emailBlockedReason = !patientEmailConsent
-    ? 'El paciente no autorizó recibir emails. Habilitalo desde su ficha.'
+    ? 'El paciente no autorizó recibir emails. Habilítalo desde su ficha.'
     : !patientHasEmail
-      ? 'El paciente no tiene email registrado. Cargalo desde su ficha.'
+      ? 'El paciente no tiene email registrado. Cárgalo desde su ficha.'
       : null;
 
   return (

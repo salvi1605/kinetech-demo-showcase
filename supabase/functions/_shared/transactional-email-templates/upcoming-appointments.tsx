@@ -81,7 +81,7 @@ const UpcomingAppointmentsEmail = ({
 
           <Hr style={hr} />
           <Text style={footer}>
-            Si necesitás reprogramar alguno de tus turnos, comunicate con la
+            Si necesitas reprogramar alguno de tus turnos, comunícate con la
             clínica{clinicPhone ? ` al ${clinicPhone}` : ''}.
           </Text>
         </Container>
@@ -117,7 +117,7 @@ export const template = {
     clinicName: 'AgendixPro Demo',
     clinicAddress: 'Av. Siempre Viva 123, Buenos Aires',
     clinicPhone: '+54 11 1234-5678',
-    customMessage: 'Recordá traer tu orden médica actualizada.',
+    customMessage: 'Recuerda traer tu orden médica actualizada.',
     appointments: [
       { date: 'martes 7 de octubre', time: '10:30', practitionerName: 'Lic. Juan Gómez', treatmentName: 'FKT' },
       { date: 'jueves 9 de octubre', time: '10:30', practitionerName: 'Lic. Juan Gómez', treatmentName: 'FKT' },
