@@ -1859,6 +1859,19 @@ export type Database = {
         }
         Returns: Json
       }
+      waitlist_entry_patients: {
+        Args: { p_clinic_id: string; p_practitioner_id: string }
+        Returns: {
+          contact_auth_email: boolean
+          email: string
+          entry_id: string
+          first_name: string
+          first_surname: string
+          full_name: string
+          second_name: string
+          second_surname: string
+        }[]
+      }
       waitlist_expire_offers: {
         Args: { p_clinic_id: string; p_practitioner_id?: string }
         Returns: number

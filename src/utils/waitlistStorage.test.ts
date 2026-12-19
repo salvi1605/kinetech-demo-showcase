@@ -141,6 +141,45 @@ describe('retirar y editar', () => {
   });
 });
 
+describe('privacidad del profesional en su propia lista', () => {
+  const own = { entry_id: 'b', full_name: 'Bruno Paz', email: 'bruno@example.com', contact_auth_email: true };
+
+  test('si todas las filas traen ficha (recepción, administración), no se consulta nada más', async () => {
+    respond = () => ({ data: [row('a', 10)], error: null });
+    await fetchWaitlistEntries('c1', 'pr-1');
+    expect(calls).toEqual([]);
+  });
+
+  test('una fila sin ficha se completa con los datos de su propia lista, pedidos por clínica y profesional', async () => {
+    respond = () => ({ data: [row('a', 10), row('b', 20, { patient: null })], error: null });
+    rpcRespond = () => ({ data: [own], error: null });
+    const [a, b] = await fetchWaitlistEntries('c1', 'pr-1');
+    expect(calls).toEqual([{ kind: 'rpc', name: 'waitlist_entry_patients', args: { p_clinic_id: 'c1', p_practitioner_id: 'pr-1' } }]);
+    expect(a.patientName).toBe('Paciente A');
+    expect(b.patientVisible).toBe(true);
+    expect(b.patientName).toBe('Bruno Paz');
+    expect(b.patientEmail).toBe('bruno@example.com');
+    expect(b.patientEmailConsent).toBe(true);
+  });
+
+  test('lo que la base no devuelve sigue oculto y sin poder ofrecerse', async () => {
+    respond = () => ({ data: [row('b', 10, { patient: null }), row('z', 20, { patient: null })], error: null });
+    rpcRespond = () => ({ data: [own], error: null });
+    const [, z] = await fetchWaitlistEntries('c1', 'pr-1');
+    expect(z.patientVisible).toBe(false);
+    expect(z.patientName).toBe('Paciente');
+    expect(z.patientEmail).toBeNull();
+  });
+
+  test('si la consulta falla, la lista carga igual y la fila queda oculta', async () => {
+    respond = () => ({ data: [row('b', 10, { patient: null })], error: null });
+    rpcRespond = () => ({ data: null, error: new Error('boom') });
+    const [b] = await fetchWaitlistEntries('c1', 'pr-1');
+    expect(b.patientVisible).toBe(false);
+    expect(b.patientName).toBe('Paciente');
+  });
+});
+
 describe('oferta pendiente en la lista', () => {
   test('la anotación ofrecida trae su oferta pendiente, la autorización de email y si la ficha es visible', async () => {
     respond = () => ({

@@ -113,6 +113,26 @@ const preferenceColumns = (values: WaitlistPreferenceValues) => ({
   notes: values.notes?.trim() || null,
 });
 
+/**
+ * El profesional no ve la ficha de pacientes que nunca atendió (regla de privacidad). Solo para los
+ * anotados en SU lista de espera activa, la base devuelve nombre y email por `waitlist_entry_patients`.
+ * Se consulta únicamente si alguna fila llegó sin ficha (recepción y administración nunca la usan).
+ * Si la consulta falla, esas filas siguen ocultas: nunca se muestra más de lo que la base permite.
+ */
+const withOwnWaitlistPatients = async (clinicId: string, practitionerId: string, rows: any[]): Promise<any[]> => {
+  if (!rows.some(r => !r.patient)) return rows;
+  const { data, error } = await supabase.rpc('waitlist_entry_patients', {
+    p_clinic_id: clinicId,
+    p_practitioner_id: practitionerId,
+  });
+  if (error) {
+    console.error('Error loading own waitlist patients:', error);
+    return rows;
+  }
+  const byEntry = new Map<string, any>(((data as any[]) ?? []).map(p => [p.entry_id, p]));
+  return rows.map(r => (r.patient || !byEntry.has(r.id) ? r : { ...r, patient: byEntry.get(r.id) }));
+};
+
 /** Anotaciones activas de un profesional, en orden de cola. */
 export const fetchWaitlistEntries = async (clinicId: string, practitionerId: string): Promise<WaitlistEntry[]> => {
   const { data, error } = await supabase
@@ -123,7 +143,8 @@ export const fetchWaitlistEntries = async (clinicId: string, practitionerId: str
     .in('status', ACTIVE_WAITLIST_STATUSES)
     .order('queue_order', { ascending: true });
   if (error) throw error;
-  return sortQueue((data ?? []).map(mapEntry));
+  const rows = await withOwnWaitlistPatients(clinicId, practitionerId, (data ?? []) as any[]);
+  return sortQueue(rows.map(mapEntry));
 };
 
 /**
