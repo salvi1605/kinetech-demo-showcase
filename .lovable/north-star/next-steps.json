@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "run_id": "01a2c2b6-988e-785f-a5d4-45328724bccf",
+  "refreshed_at": "2026-12-29T16:53:17.61348398Z",
+  "nudged_at": "2026-12-29T16:45:42.893Z",
+  "title": "Próximos pasos: pacientes reciben sus sesiones agendadas",
+  "period": "Del 22 al 29 de diciembre de 2026",
+  "window": {
+    "from": "2026-12-22",
+    "to": "2026-12-29",
+    "visits": 33
+  },
+  "reports": [],
+  "steps": [
+    {
+      "id": "waitlist-offer-keeps-duration",
+      "lane": "polish",
+      "title": "Que el turno confirmado desde la lista de espera dure lo ofrecido",
+      "status": "open",
+      "problem": "Quien entra desde la lista de espera recibe un turno más corto",
+      "cause": "Al confirmar una oferta de «Lista de espera», el turno se crea de 30 minutos aunque se ofreció un hueco más largo, y la sesión queda recortada.",
+      "kind": "change",
+      "source": "dreaming",
+      "target": {
+        "metric": "Turnos marcados como asistidos cada semana",
+        "window_days": 28
+      },
+      "cta": "Usar la duración ofrecida",
+      "change": "Crea el turno confirmado con la duración elegida al ofrecer, así el paciente tiene su sesión entera.",
+      "message": "Quiero que al confirmar una oferta de la lista de espera el turno dure lo mismo que el hueco ofrecido; hoy se crea de 30 minutos. Es el paso waitlist-offer-keeps-duration de .lovable/north-star/next-steps.json.",
+      "context": "Hallazgo de código frágil 5GQDZPNEAE4K2C6A. Archivos: drizzle/migrations/0009_availability_resolver_by_date.sql, drizzle/migrations/0012_waitlist_offer_flow.sql, src/components/waitlist/WaitlistOfferDialog.tsx, src/utils/waitlistOffers.ts, src/utils/waitlistStorage.ts. Arreglo: usar la duración guardada en la oferta al validar y crear el turno confirmado, manteniendo el valor por defecto para los demás usos. Visto en el código: la confirmación crea el turno con 1 bloque fijo e ignora la duración de la oferta; ninguna migración posterior lo cambia. Requiere una migración sobre la base compartida: pedir el OK del dueño antes de aplicarla y probar solo con Clínica Demo o datos simulados. Sin cifras de visitas: 33 visitas en 7 días no alcanzan para medir el efecto; mirar los turnos asistidos por semana en la base."
+    },
+    {
+      "id": "professional-hours-save-together",
+      "lane": "polish",
+      "title": "Que el horario de cada profesional se guarde igual en todas las pantallas",
+      "status": "open",
+      "problem": "Pacientes pueden quedar agendados fuera del horario vigente",
+      "cause": "Si el horario se guarda a medias en «Profesionales», la pantalla igual dice que se guardó, y al reservar un turno se usan otras horas.",
+      "kind": "change",
+      "source": "dreaming",
+      "target": {
+        "metric": "Turnos marcados como asistidos cada semana",
+        "window_days": 28
+      },
+      "cta": "Unificar el guardado",
+      "change": "Guarda las horas igual en «Profesionales», «Disponibilidad» y «Copiar Horario», y avisa si falla.",
+      "message": "Quiero que «Profesionales», «Disponibilidad» y «Copiar Horario» guarden el horario habitual de la misma manera y avisen si no se guardó completo; hoy un guardado a medias no se avisa. Es el paso professional-hours-save-together de .lovable/north-star/next-steps.json.",
+      "context": "Hallazgo de código frágil HF44ILNNTKSOUCOE. Archivos: src/components/dialogs/EditProfessionalDialog.tsx, src/components/dialogs/NewProfessionalDialog.tsx, src/pages/Availability.tsx, src/utils/availabilityVersionsStorage.ts. Arreglo: llevar todos los reemplazos del horario habitual a una sola operación que conserve los valores de cada bloque, escriba las dos representaciones juntas y no toque los cambios programados. Visto en el código: los diálogos de nuevo y editar profesional solo registran en consola los errores al guardar el horario y al sincronizar la versión base. Cambio grande: planificarlo con el dueño y probar solo con Clínica Demo o datos simulados."
+    },
+    {
+      "id": "run-deep-security-scan",
+      "lane": "launch",
+      "title": "Revisar con un análisis de seguridad que cada clínica vea solo lo suyo",
+      "status": "open",
+      "problem": "La app guarda historias clínicas y nunca tuvo un análisis profundo",
+      "cause": "Un análisis profundo comprueba si alguien con sesión puede ver o cambiar datos de pacientes de otra clínica, y todavía no se hizo ninguno.",
+      "kind": "change",
+      "source": "security-scan",
+      "cta": "Hacer el análisis",
+      "change": "Ejecuta un análisis profundo de seguridad, para confirmar que los datos de pacientes están a salvo.",
+      "message": "Quiero hacer un análisis profundo de seguridad de la app, que guarda datos de pacientes por clínica y nunca tuvo uno. Es el paso run-deep-security-scan de .lovable/north-star/next-steps.json.",
+      "context": "Último análisis profundo de seguridad: nunca. La app inicia sesión y guarda datos de pacientes y notas clínicas separados por clínica y rol. Los arreglos de permisos de diciembre se probaron sin sesiones reales de la Clínica Demo. Usar el análisis profundo de seguridad; no tocar datos reales de clínicas."
+    }
+  ]
+}
