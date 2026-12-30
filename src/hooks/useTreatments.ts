@@ -2,6 +2,12 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useApp } from '@/contexts/AppContext';
 
+export interface TreatmentPractitioner {
+  id: string;
+  display_name: string;
+  color: string | null;
+}
+
 export interface TreatmentWithPractitioners {
   id: string;
   name: string;
@@ -10,17 +16,26 @@ export interface TreatmentWithPractitioners {
   color: string | null;
   is_active: boolean;
   max_concurrent: number;
-  practitioners: { id: string; display_name: string; color: string | null }[];
+  practitioners: TreatmentPractitioner[];
 }
 
 export const useTreatments = () => {
   const { state } = useApp();
   const clinicId = state.currentClinicId;
   const [treatments, setTreatments] = useState<TreatmentWithPractitioners[]>([]);
+  // Profesionales activos de la clínica; `practitionersError` distingue «no hay» de «no se pudo cargar»
+  const [clinicPractitioners, setClinicPractitioners] = useState<TreatmentPractitioner[]>([]);
+  const [practitionersError, setPractitionersError] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const fetchTreatments = useCallback(async () => {
-    if (!clinicId) { setTreatments([]); setLoading(false); return; }
+    if (!clinicId) {
+      setTreatments([]);
+      setClinicPractitioners([]);
+      setPractitionersError(false);
+      setLoading(false);
+      return;
+    }
 
     try {
       setLoading(true);
@@ -43,11 +58,14 @@ export const useTreatments = () => {
       if (ptErr) throw ptErr;
 
       // Fetch practitioners for mapping
-      const { data: pracData } = await supabase
+      const { data: pracData, error: pracErr } = await supabase
         .from('practitioners')
         .select('id, display_name, color')
         .eq('clinic_id', clinicId)
-        .eq('is_active', true);
+        .eq('is_active', true)
+        .order('display_name');
+
+      if (pracErr) console.error('Error fetching treatment practitioners:', pracErr);
 
       const pracMap = new Map((pracData || []).map(p => [p.id, p]));
       const linksArray = (ptData || []) as unknown as { practitioner_id: string; treatment_type_id: string }[];
@@ -59,7 +77,7 @@ export const useTreatments = () => {
 
         const practitioners = linkedPracIds
           .map(pid => pracMap.get(pid))
-          .filter(Boolean) as { id: string; display_name: string; color: string | null }[];
+          .filter(Boolean) as TreatmentPractitioner[];
 
         return {
           id: tt.id,
@@ -74,8 +92,11 @@ export const useTreatments = () => {
       });
 
       setTreatments(mapped);
+      setClinicPractitioners(pracData || []);
+      setPractitionersError(!!pracErr);
     } catch (err) {
       console.error('Error fetching treatments:', err);
+      setPractitionersError(true);
     } finally {
       setLoading(false);
     }
@@ -89,7 +110,7 @@ export const useTreatments = () => {
     return () => window.removeEventListener('treatmentUpdated', handler);
   }, [fetchTreatments]);
 
-  return { treatments, loading, refetch: fetchTreatments };
+  return { treatments, clinicPractitioners, practitionersError, loading, refetch: fetchTreatments };
 };
 
 /**

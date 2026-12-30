@@ -7,6 +7,8 @@ import { Loader2, Link2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { useUnlinkedPractitioners } from '@/hooks/useUnlinkedPractitioners';
+import { updatePractitioner } from '@/utils/practitionerStorage';
+import { saveErrorMessage } from '@/utils/saveErrors';
 
 interface LinkPractitionerModalProps {
   open: boolean;
@@ -66,13 +68,11 @@ export function LinkPractitionerModal({
         return;
       }
 
-      // Vincular
-      const { error: updateError } = await supabase
-        .from('practitioners')
-        .update({ user_id: userId, updated_at: new Date().toISOString() })
-        .eq('id', selectedPractitionerId);
-
-      if (updateError) throw updateError;
+      // Vincular: falla si la base no guardó ninguna fila
+      await updatePractitioner(selectedPractitionerId, {
+        user_id: userId,
+        updated_at: new Date().toISOString(),
+      });
 
       toast.success('Profesional vinculado exitosamente');
       window.dispatchEvent(new Event('practitionerUpdated'));
@@ -80,7 +80,7 @@ export function LinkPractitionerModal({
       onOpenChange(false);
     } catch (error: any) {
       console.error('Error linking practitioner:', error);
-      toast.error(error.message || 'Error al vincular profesional');
+      toast.error(saveErrorMessage(error, 'No se pudo vincular el profesional. Inténtalo de nuevo.'));
     } finally {
       setIsSubmitting(false);
     }

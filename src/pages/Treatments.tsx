@@ -11,7 +11,8 @@ import { NewTreatmentDialog } from '@/components/dialogs/NewTreatmentDialog';
 import { EditTreatmentDialog } from '@/components/dialogs/EditTreatmentDialog';
 
 export default function Treatments() {
-  const { treatments, loading } = useTreatments();
+  const { treatments, clinicPractitioners, practitionersError, loading } = useTreatments();
+  const practitioners = { practitioners: clinicPractitioners, loading, error: practitionersError };
   // La base solo deja editar tratamientos a admin/dueño; para el resto la tarjeta es solo lectura
   const canEdit = useHasRole(['admin_clinic', 'tenant_owner']);
   const [search, setSearch] = useState('');
@@ -108,7 +109,9 @@ export default function Treatments() {
                 {/* Practitioner chips */}
                 <div className="flex flex-wrap gap-1">
                   {t.practitioners.length === 0 ? (
-                    <span className="text-xs text-muted-foreground italic">Todos los profesionales</span>
+                    <span className="text-xs text-muted-foreground italic">
+                      {practitionersError ? 'No se pudieron cargar los profesionales' : 'Todos los profesionales'}
+                    </span>
                   ) : (
                     t.practitioners.map(p => (
                       <Badge key={p.id} variant="outline" className="text-xs gap-1">
@@ -125,8 +128,8 @@ export default function Treatments() {
       )}
 
       {/* Dialogs */}
-      <NewTreatmentDialog open={showNew} onOpenChange={setShowNew} />
-      <EditTreatmentDialog open={!!editTarget} onOpenChange={(o) => !o && setEditTarget(null)} treatment={editTarget} />
+      <NewTreatmentDialog open={showNew} onOpenChange={setShowNew} clinicPractitioners={practitioners} />
+      <EditTreatmentDialog open={!!editTarget} onOpenChange={(o) => !o && setEditTarget(null)} treatment={editTarget} clinicPractitioners={practitioners} />
     </div>
   );
 }

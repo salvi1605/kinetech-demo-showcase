@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -52,6 +53,8 @@ export const EditProfessionalDialog = ({ professional, onClose }: EditProfession
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  // Si algo no se pudo leer, guardar reemplazaría lo que ya existe por una selección vacía
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [availability, setAvailability] = useState<AvailabilityDay[]>([]);
   const [selectedUserId, setSelectedUserId] = useState<string>('');
   const [currentLinkedUserName, setCurrentLinkedUserName] = useState<string | null>(null);
@@ -123,7 +126,10 @@ export const EditProfessionalDialog = ({ professional, onClose }: EditProfession
         const availabilityData = availRes.data;
 
         // Set treatment assignments
-        if (treatRes.data) {
+        if (treatRes.error || !treatRes.data) {
+          console.error('Error loading practitioner treatments:', treatRes.error);
+          setLoadError('No se pudieron cargar los tratamientos de este profesional.');
+        } else {
           setSelectedTreatmentIds(treatRes.data.map((r: any) => r.treatment_type_id));
         }
 
@@ -173,11 +179,7 @@ export const EditProfessionalDialog = ({ professional, onClose }: EditProfession
         setAvailability(dbAvailabilityToEditor(availabilityData || []));
       } catch (error) {
         console.error('Error loading practitioner:', error);
-        toast({
-          title: 'Error',
-          description: 'No se pudieron cargar los datos del profesional',
-          variant: 'destructive',
-        });
+        setLoadError('No se pudieron cargar los datos del profesional.');
       } finally {
         setIsLoading(false);
       }
@@ -191,6 +193,8 @@ export const EditProfessionalDialog = ({ professional, onClose }: EditProfession
   const currentColor = watch('color');
 
   const onSubmit = async (data: ProfessionalFormData) => {
+    if (loadError) return;
+
     // Validar disponibilidad
     const activeDays = availability.filter(d => d.active);
     for (const day of activeDays) {
@@ -310,6 +314,14 @@ export const EditProfessionalDialog = ({ professional, onClose }: EditProfession
         <DialogHeader>
           <DialogTitle>Editar Profesional</DialogTitle>
         </DialogHeader>
+
+        {loadError && (
+          <Alert variant="destructive">
+            <AlertDescription>
+              {loadError} Para no borrar lo que ya tiene cargado, no puedes guardar ahora. Cierra esta ventana y vuelve a abrirla para intentarlo de nuevo.
+            </AlertDescription>
+          </Alert>
+        )}
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <Tabs defaultValue="identificacion">
@@ -489,7 +501,7 @@ export const EditProfessionalDialog = ({ professional, onClose }: EditProfession
             <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={isSubmitting}>
+            <Button type="submit" disabled={isSubmitting || !!loadError}>
               {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Guardando...</> : 'Guardar Cambios'}
             </Button>
           </DialogFooter>

@@ -809,7 +809,7 @@ export const Patients = () => {
                 <Users className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
                 <CardTitle className="mb-2">No hay pacientes registrados</CardTitle>
                 <CardDescription className="mb-4">
-                  Comienza agregando el primer paciente o activa el modo demo
+                  Agrega el primer paciente para comenzar.
                 </CardDescription>
                 <Button onClick={handleNewPatient}>
                   <Plus className="h-4 w-4 mr-2" />

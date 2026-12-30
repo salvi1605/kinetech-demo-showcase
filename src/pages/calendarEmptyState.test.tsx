@@ -70,11 +70,11 @@ const Pass = ({ children }: { children?: React.ReactNode }) => <>{children}</>;
 const stub = () => null;
 mock.module('@/components/ui/checkbox', () => ({ Checkbox: stub }));
 mock.module('@/components/ui/select', () => ({ Select: Pass, SelectContent: Pass, SelectItem: Pass, SelectTrigger: Pass, SelectValue: Pass }));
-mock.module('@/components/ui/dialog', () => ({ Dialog: Pass, DialogContent: Pass, DialogDescription: Pass, DialogHeader: Pass, DialogTitle: Pass }));
+mock.module('@/components/ui/dialog', () => ({ Dialog: Pass, DialogContent: Pass, DialogDescription: Pass, DialogFooter: Pass, DialogHeader: Pass, DialogTitle: Pass }));
 mock.module('@/components/ui/sheet', () => ({ Sheet: Pass, SheetContent: Pass, SheetHeader: Pass, SheetTitle: Pass }));
 mock.module('@/components/ui/tabs', () => ({ Tabs: Pass, TabsContent: Pass, TabsList: Pass, TabsTrigger: Pass }));
 mock.module('@/components/ui/skeleton', () => ({ Skeleton: stub }));
-mock.module('@/components/ui/tooltip', () => ({ Tooltip: Pass, TooltipContent: Pass, TooltipTrigger: Pass }));
+mock.module('@/components/ui/tooltip', () => ({ Tooltip: Pass, TooltipContent: Pass, TooltipProvider: Pass, TooltipTrigger: Pass }));
 mock.module('@/components/dialogs/NewAppointmentDialog', () => ({
   NewAppointmentDialog: ({ open }: { open: boolean }) => open ? <p>Nuevo Turno abierto</p> : null,
 }));

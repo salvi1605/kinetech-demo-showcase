@@ -7,8 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
+import { TreatmentPractitionersField, type ClinicPractitioners } from '@/components/dialogs/TreatmentPractitionersField';
 import { useToast } from '@/hooks/use-toast';
 import { useApp } from '@/contexts/AppContext';
 import { replaceTreatmentPractitioners, updateTreatment } from '@/utils/treatmentStorage';
@@ -28,9 +27,10 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   treatment: TreatmentWithPractitioners | null;
+  clinicPractitioners: ClinicPractitioners;
 }
 
-export const EditTreatmentDialog = ({ open, onOpenChange, treatment }: Props) => {
+export const EditTreatmentDialog = ({ open, onOpenChange, treatment, clinicPractitioners }: Props) => {
   const { state } = useApp();
   const { toast } = useToast();
   const [selectedPractitioners, setSelectedPractitioners] = useState<string[]>([]);
@@ -60,7 +60,8 @@ export const EditTreatmentDialog = ({ open, onOpenChange, treatment }: Props) =>
   };
 
   const onSubmit = async (data: FormValues) => {
-    if (!treatment || !state.currentClinicId) return;
+    // Sin la lista real no se conocen los vínculos actuales: guardar podría borrarlos
+    if (!treatment || !state.currentClinicId || clinicPractitioners.error) return;
     setSaving(true);
 
     try {
@@ -142,32 +143,16 @@ export const EditTreatmentDialog = ({ open, onOpenChange, treatment }: Props) =>
               </FormItem>
             )} />
 
-            <div className="space-y-2">
-              <Label>Profesionales que realizan este tratamiento</Label>
-              <div className="border rounded-lg p-3 max-h-48 overflow-y-auto space-y-2">
-                {state.practitioners.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No hay profesionales configurados</p>
-                ) : (
-                  state.practitioners.map(p => (
-                    <label key={p.id} className="flex items-center gap-2 cursor-pointer hover:bg-muted/50 p-1 rounded">
-                      <Checkbox
-                        checked={selectedPractitioners.includes(p.id)}
-                        onCheckedChange={() => togglePractitioner(p.id)}
-                      />
-                      <div className="w-3 h-3 rounded-full" style={{ backgroundColor: p.color || '#3b82f6' }} />
-                      <span className="text-sm">{p.name}</span>
-                    </label>
-                  ))
-                )}
-              </div>
-              {selectedPractitioners.length === 0 && (
-                <p className="text-xs text-muted-foreground">Sin profesionales asignados = todos pueden realizar este tratamiento.</p>
-              )}
-            </div>
+            <TreatmentPractitionersField
+              {...clinicPractitioners}
+              selectedIds={selectedPractitioners}
+              onToggle={togglePractitioner}
+              emptySelectionHint="Sin profesionales asignados = todos pueden realizar este tratamiento."
+            />
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
-              <Button type="submit" disabled={saving}>{saving ? 'Guardando...' : 'Guardar cambios'}</Button>
+              <Button type="submit" disabled={saving || clinicPractitioners.error}>{saving ? 'Guardando...' : 'Guardar cambios'}</Button>
             </DialogFooter>
           </form>
         </Form>

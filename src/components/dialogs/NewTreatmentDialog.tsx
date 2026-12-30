@@ -7,8 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
+import { TreatmentPractitionersField, type ClinicPractitioners } from '@/components/dialogs/TreatmentPractitionersField';
 import { useToast } from '@/hooks/use-toast';
 import { useApp } from '@/contexts/AppContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -27,9 +26,10 @@ type FormValues = z.infer<typeof schema>;
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  clinicPractitioners: ClinicPractitioners;
 }
 
-export const NewTreatmentDialog = ({ open, onOpenChange }: Props) => {
+export const NewTreatmentDialog = ({ open, onOpenChange, clinicPractitioners }: Props) => {
   const { state } = useApp();
   const { toast } = useToast();
   const [selectedPractitioners, setSelectedPractitioners] = useState<string[]>([]);
@@ -140,28 +140,12 @@ export const NewTreatmentDialog = ({ open, onOpenChange }: Props) => {
             )} />
 
             {/* Practitioners multi-select */}
-            <div className="space-y-2">
-              <Label>Profesionales que realizan este tratamiento</Label>
-              <div className="border rounded-lg p-3 max-h-48 overflow-y-auto space-y-2">
-                {state.practitioners.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No hay profesionales configurados</p>
-                ) : (
-                  state.practitioners.map(p => (
-                    <label key={p.id} className="flex items-center gap-2 cursor-pointer hover:bg-muted/50 p-1 rounded">
-                      <Checkbox
-                        checked={selectedPractitioners.includes(p.id)}
-                        onCheckedChange={() => togglePractitioner(p.id)}
-                      />
-                      <div className="w-3 h-3 rounded-full" style={{ backgroundColor: p.color || '#3b82f6' }} />
-                      <span className="text-sm">{p.name}</span>
-                    </label>
-                  ))
-                )}
-              </div>
-              {selectedPractitioners.length === 0 && (
-                <p className="text-xs text-muted-foreground">Si no seleccionas ninguno, todos los profesionales podrán realizar este tratamiento.</p>
-              )}
-            </div>
+            <TreatmentPractitionersField
+              {...clinicPractitioners}
+              selectedIds={selectedPractitioners}
+              onToggle={togglePractitioner}
+              emptySelectionHint="Si no seleccionas ninguno, todos los profesionales podrán realizar este tratamiento."
+            />
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>

@@ -30,6 +30,7 @@ mock.module('@/components/ui/dialog', () => ({
   Dialog: Pass,
   DialogContent: Pass,
   DialogDescription: Pass,
+  DialogFooter: Pass,
   DialogHeader: Pass,
   DialogTitle: Pass,
 }));
