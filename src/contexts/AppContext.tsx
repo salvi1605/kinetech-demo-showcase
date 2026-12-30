@@ -196,6 +196,7 @@ export interface Appointment {
   practitionerId: string;
   date: string;
   startTime: string;
+  durationMinutes?: number;
   type: 'consultation' | 'therapy' | 'follow-up';
   status: 'scheduled' | 'completed' | 'no_show' | 'cancelled';
   notes?: string;

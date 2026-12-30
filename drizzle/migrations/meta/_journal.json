@@ -169,6 +169,13 @@
       "when": 1797697908017,
       "tag": "0023_appointment_email_log_server_only",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798592016101,
+      "tag": "0024_waitlist_confirm_offer_use_offered_duration",
+      "breakpoints": true
     }
   ]
 }

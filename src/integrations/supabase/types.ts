@@ -1916,6 +1916,7 @@ export type Database = {
         Args: {
           p_clinic_id: string
           p_date: string
+          p_duration_minutes?: number
           p_mode?: string
           p_notes?: string
           p_patient_id: string

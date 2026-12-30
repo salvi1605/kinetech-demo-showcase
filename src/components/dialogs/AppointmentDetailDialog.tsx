@@ -198,19 +198,22 @@ export const AppointmentDetailDialog = ({ open, onOpenChange, appointmentId, onA
     }));
   const canEdit = state.userRole === 'admin_clinic' || state.userRole === 'tenant_owner' || !isPast;
 
-  // Calcular duración estándar (30 min)
-  const durationLabel = '30 min';
-  
+  const durationMinutes =
+    appointment.durationMinutes && appointment.durationMinutes > 0
+      ? appointment.durationMinutes
+      : 30;
+  const durationLabel = `${durationMinutes} min`;
+
   // Obtener hora de fin
-  const getEndTime = (start: string) => {
+  const getEndTime = (start: string, duration: number) => {
     const [hours, minutes] = start.split(':').map(Number);
-    const totalMinutes = minutes + 30;
-    const endHours = Math.floor((hours * 60 + totalMinutes) / 60);
+    const totalMinutes = hours * 60 + minutes + duration;
+    const endHours = Math.floor(totalMinutes / 60) % 24;
     const endMinutes = totalMinutes % 60;
     return `${endHours.toString().padStart(2, '0')}:${endMinutes.toString().padStart(2, '0')}`;
   };
-  
-  const endTime = getEndTime(appointment.startTime);
+
+  const endTime = getEndTime(appointment.startTime, durationMinutes);
 
   // Obtener estado y color
   const getStatusInfo = (status: string) => {

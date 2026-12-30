@@ -17,7 +17,8 @@ const hasDataChanged = (prev: Appointment[], next: Appointment[]): boolean => {
       prev[i].practitionerId !== next[i].practitionerId ||
       prev[i].notes !== next[i].notes ||
       prev[i].date !== next[i].date ||
-      prev[i].startTime !== next[i].startTime
+      prev[i].startTime !== next[i].startTime ||
+      prev[i].durationMinutes !== next[i].durationMinutes
     ) return true;
   }
   return false;
@@ -96,6 +97,7 @@ export const useAppointmentsForClinic = (startDate: Date, endDate: Date) => {
         practitionerId: apt.practitioner_id,
         date: apt.date,
         startTime: apt.start_time,
+        durationMinutes: apt.duration_minutes ?? 30,
         subSlot: apt.sub_slot as 1 | 2 | 3 | 4 | 5,
         status: mapDbStatusToInternal(apt.status),
         notes: apt.notes || '',
