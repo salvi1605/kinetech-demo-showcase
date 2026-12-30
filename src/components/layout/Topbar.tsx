@@ -2,8 +2,6 @@ import { Users, Settings, Calendar as CalendarIcon, X, LogOut, Building, Menu, W
 import { AnimatedMenuItems } from '@/components/shared/AnimatedMenuItems';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Switch } from '@/components/ui/switch';
-import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -28,15 +26,6 @@ export const Topbar = () => {
 
   const handleRoleChange = (role: UserRole) => {
     dispatch({ type: 'SET_USER_ROLE', payload: role });
-  };
-
-  const handleDemoToggle = () => {
-    if (state.isDemoMode) {
-      dispatch({ type: 'CLEAR_DEMO_DATA' });
-    } else {
-      dispatch({ type: 'SEED_DEMO_DATA' });
-    }
-    dispatch({ type: 'TOGGLE_DEMO_MODE' });
   };
 
   const handlePractitionerChange = (practitionerId: string) => {
@@ -152,13 +141,6 @@ export const Topbar = () => {
         <Badge variant={getRoleBadgeVariant(state.userRole)} className="text-xs">
           {getRoleDisplayName(state.userRole)}
         </Badge>
-      </div>
-
-      {/* Demo Mode Toggle */}
-      <div className="flex items-center gap-2 bg-muted/50 rounded-md p-2">
-        <Switch checked={state.isDemoMode} onCheckedChange={handleDemoToggle} id="demo-mode" />
-        <Label htmlFor="demo-mode" className="text-sm cursor-pointer">Modo Demo</Label>
-        {state.isDemoMode && <Badge variant="secondary" className="text-xs">DEMO</Badge>}
       </div>
 
       {/* Day Change Simulator */}

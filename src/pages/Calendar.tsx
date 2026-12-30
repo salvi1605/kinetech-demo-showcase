@@ -1695,7 +1695,7 @@ export const Calendar = () => {
       </RoleGuard>
 
       {/* Estado vacío */}
-      {!state.isDemoMode && dbAppointments.length === 0 && !loadingAppointments && !loadingSettings && (
+      {dbAppointments.length === 0 && !loadingAppointments && !loadingSettings && (
         <EmptyState
           icon={<CalendarIcon className="h-12 w-12" />}
           title="No hay turnos programados"

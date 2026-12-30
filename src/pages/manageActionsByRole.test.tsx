@@ -9,12 +9,13 @@ let practitioners: any[] = [];
 let holidays: any[] = [];
 
 mock.module('@/contexts/AppContext', () => ({
+  runAutoNoAsistio: () => 0,
   useApp: () => ({
     state: { userRole: role, isImpersonatingRole: impersonating, currentClinicId: 'demo-clinic', practitioners: [] },
     dispatch: () => {},
   }),
 }));
-mock.module('react-router-dom', () => ({ useNavigate: () => () => {} }));
+mock.module('react-router-dom', () => ({ useNavigate: () => () => {}, useLocation: () => ({ pathname: '/' }), NavLink: ({ children }: any) => <a>{children}</a> }));
 mock.module('@/hooks/usePractitioners', () => ({ usePractitioners: () => ({ practitioners, loading: false }) }));
 mock.module('@/hooks/useTreatments', () => ({
   useTreatments: () => ({

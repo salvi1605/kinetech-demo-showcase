@@ -4,8 +4,9 @@ import { beforeEach, describe, expect, mock, test } from 'bun:test';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { es, en } from '@/i18n';
 
-mock.module('react-router-dom', () => ({ useNavigate: () => () => {} }));
+mock.module('react-router-dom', () => ({ useNavigate: () => () => {}, useLocation: () => ({ pathname: '/' }), NavLink: ({ children }: any) => <a>{children}</a> }));
 mock.module('@/contexts/AppContext', () => ({
+  runAutoNoAsistio: () => 0,
   useApp: () => ({ state: { isAuthenticated: false } }),
 }));
 mock.module('@/components/shared/SeoHead', () => ({ SeoHead: () => null }));

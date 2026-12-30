@@ -5,6 +5,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 let role = 'admin_clinic';
 mock.module('@/contexts/AppContext', () => ({
+  runAutoNoAsistio: () => 0,
   useApp: () => ({ state: { userRole: role, isImpersonatingRole: false, currentClinicId: 'demo-clinic' } }),
 }));
 mock.module('@/hooks/useReportData', () => ({ useReportPractitioners: () => ({ data: [] }) }));

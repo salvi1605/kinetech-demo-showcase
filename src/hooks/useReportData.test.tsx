@@ -40,7 +40,7 @@ function makeQuery(table: string) {
 }
 
 mock.module('@/integrations/supabase/client', () => ({ supabase: { from: (t: string) => makeQuery(t) } }));
-mock.module('@/contexts/AppContext', () => ({ useApp: () => ({ state: { currentClinicId: 'demo-clinic' } }) }));
+mock.module('@/contexts/AppContext', () => ({ runAutoNoAsistio: () => 0, useApp: () => ({ state: { currentClinicId: 'demo-clinic' } }) }));
 
 const hooks = await import('./useReportData');
 

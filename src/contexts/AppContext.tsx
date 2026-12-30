@@ -40,7 +40,6 @@ export interface AppState {
   currentWeek: Date;
   calendarWeekStart?: string; // ISO date string for calendar week start
   userRole: UserRole;
-  isDemoMode: boolean;
   selectedClinic?: string;
   currentClinicId?: string;
   currentClinicName?: string;
@@ -226,7 +225,6 @@ export type AppAction =
   | { type: 'SET_CURRENT_WEEK'; payload: Date }
   | { type: 'SET_CALENDAR_WEEK'; payload: string } // ISO date string
   | { type: 'SET_USER_ROLE'; payload: UserRole }
-  | { type: 'TOGGLE_DEMO_MODE' }
   | { type: 'TOGGLE_SIDEBAR' }
   | { type: 'SET_SELECTED_CLINIC'; payload: string }
   | { type: 'SET_CURRENT_CLINIC'; payload: { id: string; name: string } }
@@ -235,8 +233,6 @@ export type AppAction =
   | { type: 'SET_SELECTED_TREATMENT_TYPE'; payload: TreatmentType | undefined }
   | { type: 'SET_FILTER_PRACTITIONER'; payload: string | undefined }
   | { type: 'SET_FILTER_PATIENT_SEARCH'; payload: string | undefined }
-  | { type: 'SEED_DEMO_DATA' }
-  | { type: 'CLEAR_DEMO_DATA' }
   | { type: 'LOGIN'; payload: User }
   | { type: 'LOGOUT' }
   | { type: 'SET_AUTH_LOADING'; payload: boolean }
@@ -303,7 +299,6 @@ const getStoredFilterPatientSearch = (): string | undefined => {
 const initialState: AppState = {
   currentWeek: new Date(),
   userRole: 'admin_clinic',
-  isDemoMode: false,
   searchQuery: '',
   sidebarExpanded: true,
   patients: [],
@@ -351,9 +346,6 @@ export const appReducer = (state: AppState, action: AppAction): AppState => {
         isImpersonatingRole: state.isSuperAdmin && action.payload !== 'super_admin',
       };
     
-    case 'TOGGLE_DEMO_MODE':
-      return { ...state, isDemoMode: !state.isDemoMode };
-    
     case 'TOGGLE_SIDEBAR':
       return { ...state, sidebarExpanded: !state.sidebarExpanded };
     
@@ -399,23 +391,6 @@ export const appReducer = (state: AppState, action: AppAction): AppState => {
         try { localStorage.removeItem('filterPatientSearch'); } catch {}
       }
       return { ...state, filterPatientSearch: action.payload };
-    
-    case 'SEED_DEMO_DATA': {
-      // Demo data eliminado - ahora todo viene de BD
-      return state;
-    }
-    
-    case 'CLEAR_DEMO_DATA':
-      return {
-        ...state,
-        patients: [],
-        practitioners: [],
-        appointments: [],
-        appointmentsById: {},
-        appointmentsBySlotKey: new Map(),
-        availability: [],
-        exceptions: [],
-      };
     
     case 'LOGIN':
       return {
@@ -1163,15 +1138,6 @@ export const useApp = () => {
     throw new Error('useApp must be used within an AppProvider');
   }
   return context;
-};
-
-// Demo helpers (deprecated - data now comes from DB)
-export const seedDemo = (_dispatch: React.Dispatch<AppAction>) => {
-  console.warn('seedDemo is deprecated. Data now comes from database.');
-};
-
-export const clearDemo = (_dispatch: React.Dispatch<AppAction>) => {
-  console.warn('clearDemo is deprecated. Data now comes from database.');
 };
 
 // Helper function to update a single appointment immutably

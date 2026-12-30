@@ -51,8 +51,8 @@ mock.module('@/integrations/supabase/client', () => ({
 
 const state = { userRole: 'admin_clinic', isImpersonatingRole: false, currentClinicId: 'demo-clinic', practitioners: [], patients: [] };
 const dispatch = () => {};
-mock.module('@/contexts/AppContext', () => ({ useApp: () => ({ state, dispatch }) }));
-mock.module('react-router-dom', () => ({ useNavigate: () => () => {} }));
+mock.module('@/contexts/AppContext', () => ({ runAutoNoAsistio: () => 0, useApp: () => ({ state, dispatch }) }));
+mock.module('react-router-dom', () => ({ useNavigate: () => () => {}, useLocation: () => ({ pathname: '/' }), NavLink: ({ children }: any) => <a>{children}</a> }));
 const uiToast = (t: any) => { toasts.push({ kind: t.variant === 'destructive' ? 'error' : 'success', text: `${t.title} ${t.description ?? ''}` }); };
 mock.module('@/hooks/use-toast', () => ({ useToast: () => ({ toast: uiToast }), toast: uiToast }));
 mock.module('sonner', () => ({

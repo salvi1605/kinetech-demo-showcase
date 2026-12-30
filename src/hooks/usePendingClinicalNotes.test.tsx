@@ -22,6 +22,7 @@ mock.module('@/integrations/supabase/client', () => ({
   },
 }));
 mock.module('react-router-dom', () => ({
+  useLocation: () => ({ pathname: '/' }), NavLink: ({ children }: any) => <a>{children}</a>,
   useNavigate: () => () => undefined,
   useSearchParams: () => [new URLSearchParams(), () => {}],
   useParams: () => ({}),

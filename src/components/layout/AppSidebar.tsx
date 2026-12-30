@@ -20,7 +20,6 @@ import {
 } from 'lucide-react';
 import { useApp, type UserRole } from '@/contexts/AppContext';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import {
@@ -239,15 +238,6 @@ export function AppSidebar() {
             )}
           </Button>
         </div>
-
-        {/* Demo Mode Indicator */}
-        {state.isDemoMode && !collapsed && (
-          <div className="mx-3 mb-4">
-            <Badge className="w-full justify-center bg-primary-foreground/10 text-primary-foreground border-primary-foreground/20">
-              Modo Demostración
-            </Badge>
-          </div>
-        )}
 
         {/* Main Navigation */}
         <SidebarGroup>

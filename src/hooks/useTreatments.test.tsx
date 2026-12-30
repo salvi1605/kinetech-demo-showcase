@@ -30,7 +30,7 @@ mock.module('@/integrations/supabase/client', () => ({
 }));
 // El estado global no trae profesionales: es el caso de entrar directo a Tratamientos
 const state = { currentClinicId: 'demo-clinic', practitioners: [] };
-mock.module('@/contexts/AppContext', () => ({ useApp: () => ({ state }) }));
+mock.module('@/contexts/AppContext', () => ({ runAutoNoAsistio: () => 0, useApp: () => ({ state }) }));
 (globalThis as any).window ??= { addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => true };
 
 const { useTreatments } = await import('./useTreatments');

@@ -13,7 +13,6 @@ const searchParams = new URLSearchParams();
 const baseState = {
   userRole: role,
   isImpersonatingRole: false,
-  isDemoMode: false,
   currentClinicId: 'demo-clinic',
   calendarWeekStart: '2027-01-04',
   patients: emptyPatients,
@@ -28,10 +27,13 @@ const baseState = {
   currentUserId: 'demo-user',
 };
 
+let legacyState: Record<string, unknown> = {};
 mock.module('@/contexts/AppContext', () => ({
-  useApp: () => ({ state: { ...baseState, userRole: role }, dispatch: () => {} }),
+  runAutoNoAsistio: () => 0,
+  useApp: () => ({ state: { ...baseState, ...legacyState, userRole: role }, dispatch: () => {} }),
 }));
 mock.module('react-router-dom', () => ({
+  useLocation: () => ({ pathname: '/' }), NavLink: ({ children }: any) => <a>{children}</a>,
   useNavigate: () => () => {},
   useSearchParams: () => [searchParams, () => {}],
 }));
@@ -71,7 +73,7 @@ const stub = () => null;
 mock.module('@/components/ui/checkbox', () => ({ Checkbox: stub }));
 mock.module('@/components/ui/select', () => ({ Select: Pass, SelectContent: Pass, SelectItem: Pass, SelectTrigger: Pass, SelectValue: Pass }));
 mock.module('@/components/ui/dialog', () => ({ Dialog: Pass, DialogContent: Pass, DialogDescription: Pass, DialogFooter: Pass, DialogHeader: Pass, DialogTitle: Pass }));
-mock.module('@/components/ui/sheet', () => ({ Sheet: Pass, SheetContent: Pass, SheetHeader: Pass, SheetTitle: Pass }));
+mock.module('@/components/ui/sheet', () => ({ Sheet: Pass, SheetContent: Pass, SheetHeader: Pass, SheetTitle: Pass, SheetTrigger: Pass }));
 mock.module('@/components/ui/tabs', () => ({ Tabs: Pass, TabsContent: Pass, TabsList: Pass, TabsTrigger: Pass }));
 mock.module('@/components/ui/skeleton', () => ({ Skeleton: stub }));
 mock.module('@/components/ui/tooltip', () => ({ Tooltip: Pass, TooltipContent: Pass, TooltipProvider: Pass, TooltipTrigger: Pass }));
@@ -139,5 +141,14 @@ describe('estado vacío de la agenda', () => {
     expect(text).not.toContain('modo demo');
     expect(emptyStateAction(renderer)).toHaveLength(0);
     await act(async () => { renderer.unmount(); });
+  });
+
+  test('el antiguo modo demo ya no puede ocultar el estado vacío', async () => {
+    role = 'receptionist';
+    legacyState = { isDemoMode: true };
+    const renderer = await renderCalendar();
+    expect(JSON.stringify(renderer.toJSON())).toContain('No hay turnos programados');
+    await act(async () => { renderer.unmount(); });
+    legacyState = {};
   });
 });

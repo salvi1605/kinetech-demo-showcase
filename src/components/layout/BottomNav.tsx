@@ -2,10 +2,8 @@ import { useState } from 'react';
 import { AnimatedMenuItems } from '@/components/shared/AnimatedMenuItems';
 import { Calendar, Users, UserCheck, MoreHorizontal, Clock, Settings, Stethoscope, Calendar1, Copy, Shield, Building2, BarChart3 } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Badge } from '@/components/ui/badge';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useApp, type UserRole } from '@/contexts/AppContext';
-import { isDevToolsEnabled } from '@/lib/devTools';
 
 const primaryNavItems = [
   {
@@ -140,14 +138,6 @@ export const BottomNav = () => {
             </button>
           )}
         </div>
-        
-        {isDevToolsEnabled && state.isDemoMode && (
-          <div className="absolute -top-8 left-2">
-            <Badge variant="secondary" className="text-xs">
-              DEMO
-            </Badge>
-          </div>
-        )}
       </nav>
 
       {/* More menu sheet */}

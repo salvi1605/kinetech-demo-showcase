@@ -46,12 +46,14 @@ let role = 'admin_clinic';
 const dispatch = () => {};
 const list = { practitioners: [], patients: [patient] };
 mock.module('@/contexts/AppContext', () => ({
+  runAutoNoAsistio: () => 0,
   useApp: () => ({ state: { ...list, userRole: role, isImpersonatingRole: false, isAuthenticated: true, currentClinicId: 'demo-clinic' }, dispatch }),
 }));
 let locale: 'es' | 'en' = 'es';
 mock.module('@/contexts/LanguageContext', () => ({ useLanguage: () => ({ locale, t: locale === 'es' ? es : en, toggleLocale: () => {} }) }));
 const navigate = () => {};
 mock.module('react-router-dom', () => ({
+  useLocation: () => ({ pathname: '/' }), NavLink: ({ children }: any) => <a>{children}</a>,
   useNavigate: () => navigate, useParams: () => ({ id: 'pa1' }),
   Link: ({ children }: any) => <a>{children}</a>,
 }));
@@ -78,7 +80,7 @@ mock.module('@/components/ui/dialog', () => ({
 mock.module('@/components/ui/tabs', () => ({ Tabs: Pass, TabsContent: Pass, TabsList: Pass, TabsTrigger: Pass }));
 mock.module('@/components/ui/select', () => ({ Select: Pass, SelectContent: Pass, SelectItem: Pass, SelectTrigger: Pass, SelectValue: stub }));
 mock.module('@/components/ui/dropdown-menu', () => ({ DropdownMenu: Pass, DropdownMenuContent: Pass, DropdownMenuItem: Pass, DropdownMenuTrigger: Pass }));
-mock.module('@/components/ui/sheet', () => ({ Sheet: Pass, SheetContent: Pass, SheetHeader: Pass, SheetTitle: Pass }));
+mock.module('@/components/ui/sheet', () => ({ Sheet: Pass, SheetContent: Pass, SheetHeader: Pass, SheetTitle: Pass, SheetTrigger: Pass }));
 mock.module('@/components/ui/avatar', () => ({ Avatar: Pass, AvatarFallback: Pass }));
 mock.module('@/components/ui/switch', () => ({ Switch: stub }));
 mock.module('@/components/ui/checkbox', () => ({ Checkbox: stub }));
