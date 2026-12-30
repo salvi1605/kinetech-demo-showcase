@@ -8,21 +8,7 @@ import {
   NO_PERMISSION_OVER_USER,
   type RoleRow,
 } from "../_shared/userManagementScope.ts";
-
-const allowedOrigins = [
-  'https://agendixpro.lovable.app',
-  'http://localhost:5173',
-  'http://localhost:8080',
-];
-
-function getCorsHeaders(req: Request) {
-  const origin = req.headers.get('Origin') || '';
-  const isAllowed = allowedOrigins.includes(origin) || origin.endsWith('.lovable.app') || origin.endsWith('.lovableproject.com');
-  return {
-    'Access-Control-Allow-Origin': isAllowed ? origin : allowedOrigins[0],
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
-  };
-}
+import { getCorsHeaders } from "../_shared/allowedOrigins.ts";
 
 // Cryptographically secure password generation
 function generateSecurePassword(length: number = 16): string {
