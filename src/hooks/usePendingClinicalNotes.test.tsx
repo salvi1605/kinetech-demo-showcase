@@ -21,7 +21,10 @@ mock.module('@/integrations/supabase/client', () => ({
     },
   },
 }));
-mock.module('react-router-dom', () => ({ useNavigate: () => () => undefined }));
+mock.module('react-router-dom', () => ({
+  useNavigate: () => () => undefined,
+  useSearchParams: () => [new URLSearchParams(), () => {}],
+}));
 
 const { usePendingClinicalNotes } = await import('./usePendingClinicalNotes');
 const { PendingNotesHealthProBanner } = await import('../components/calendar/PendingNotesHealthProBanner');

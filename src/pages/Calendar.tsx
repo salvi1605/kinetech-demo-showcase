@@ -43,7 +43,7 @@ import { cn } from '@/lib/utils';
 import { NewAppointmentDialog } from '@/components/dialogs/NewAppointmentDialog';
 import { AppointmentDetailDialog } from '@/components/dialogs/AppointmentDetailDialog';
 import { MassCreateAppointmentDialog } from '@/components/dialogs/MassCreateAppointmentDialog';
-import { RoleGuard } from '@/components/shared/RoleGuard';
+import { RoleGuard, useHasRole } from '@/components/shared/RoleGuard';
 import { LoadingSkeleton } from '@/components/shared/LoadingSkeleton';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { KinesioCombobox } from '@/components/shared/KinesioCombobox';
@@ -85,6 +85,7 @@ const getSlotKey = ({ dateISO, hour, subSlot }: { dateISO: string; hour: string;
 
 export const Calendar = () => {
   const { state, dispatch } = useApp();
+  const canCreateAppointment = useHasRole(['admin_clinic', 'tenant_owner', 'receptionist']);
   const { toast } = useToast();
   
   // Cargar configuración dinámica de la clínica
@@ -1688,13 +1689,14 @@ export const Calendar = () => {
         <EmptyState
           icon={<CalendarIcon className="h-12 w-12" />}
           title="No hay turnos programados"
-          description="Comienza creando tu primer turno o activa el modo demo para ver datos de ejemplo"
-          action={{
+          description={canCreateAppointment
+            ? 'Crea tu primer turno desde el botón «Crear primer turno».'
+            : 'Todavía no hay turnos programados para esta semana.'}
+          action={canCreateAppointment ? {
             label: "Crear primer turno",
             onClick: () => setShowNewAppointmentModal(true),
-            disabled: !['admin', 'recep'].includes(state.userRole),
             'aria-label': 'Crear el primer turno del calendario'
-          }}
+          } : undefined}
         />
       )}
     </div>
