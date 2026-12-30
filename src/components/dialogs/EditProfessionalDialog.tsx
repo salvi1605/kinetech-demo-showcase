@@ -17,9 +17,11 @@ import { PractitionerTreatmentEditor } from '@/components/practitioners/Practiti
 import { PROFESSIONAL_COLORS } from '@/constants/paletteProfessional';
 import { AvailabilityEditor, type AvailabilityDay, type DayKey } from '@/components/practitioners/AvailabilityEditor';
 import { supabase } from '@/integrations/supabase/client';
-import { dbAvailabilityToEditor, dayKeyToNumber } from '@/utils/availabilityHelpers';
+import { dbAvailabilityToEditor } from '@/utils/availabilityHelpers';
 import { Loader2 } from 'lucide-react';
-import { fetchBaseTemplateRows, syncBaseVersionSlots } from '@/utils/availabilityVersionsStorage';
+import { fetchBaseTemplateRows } from '@/utils/availabilityVersionsStorage';
+import { savePractitionerDetails, updatePractitioner } from '@/utils/practitionerStorage';
+import { saveErrorMessage } from '@/utils/saveErrors';
 import { useAvailableUsersForPractitioner } from '@/hooks/useAvailableUsersForPractitioner';
 
 const professionalSchema = z.object({
@@ -43,7 +45,7 @@ interface EditProfessionalDialogProps {
   onClose: () => void;
 }
 
-// dbAvailabilityToEditor and dayKeyToNumber imported from availabilityHelpers
+// dbAvailabilityToEditor imported from availabilityHelpers
 
 export const EditProfessionalDialog = ({ professional, onClose }: EditProfessionalDialogProps) => {
   const { state } = useApp();
@@ -236,78 +238,41 @@ export const EditProfessionalDialog = ({ professional, onClose }: EditProfession
         `${data.prefix !== 'none' ? data.prefix + ' ' : ''}${data.firstName} ${data.lastName}`.trim();
 
       // Actualizar practitioner (incluyendo user_id)
-      const { error: updateError } = await supabase
-        .from('practitioners')
-        .update({
-          display_name: displayName,
-          prefix: data.prefix !== 'none' ? data.prefix : null,
-          specialties: [data.specialty],
-          color: data.color || '#3b82f6',
-          is_active: data.status === 'active',
-          notes: data.notes || null,
-          user_id: selectedUserId || null,
-          phone: data.mobile || null,
-          email: data.email || null,
-          license_id: data.licenseId || null,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', professional.id);
+      await updatePractitioner(professional.id, {
+        display_name: displayName,
+        prefix: data.prefix !== 'none' ? data.prefix : null,
+        specialties: [data.specialty],
+        color: data.color || '#3b82f6',
+        is_active: data.status === 'active',
+        notes: data.notes || null,
+        user_id: selectedUserId || null,
+        phone: data.mobile || null,
+        email: data.email || null,
+        license_id: data.licenseId || null,
+        updated_at: new Date().toISOString(),
+      });
 
-      if (updateError) throw updateError;
-
-      // Eliminar disponibilidad existente
-      await supabase
-        .from('practitioner_availability')
-        .delete()
-        .eq('practitioner_id', professional.id);
-
-      // Insertar nueva disponibilidad
-      if (activeDays.length > 0) {
-        const availabilityRows = activeDays.flatMap(day =>
-          day.slots.map(slot => ({
-            clinic_id: state.currentClinicId!,
-            practitioner_id: professional.id,
-            weekday: dayKeyToNumber[day.day],
-            from_time: slot.from,
-            to_time: slot.to,
-            slot_minutes: 30,
-            capacity: day.capacity || 2,
-          }))
-        );
-
-        if (availabilityRows.length > 0) {
-          const { error: availError } = await supabase
-            .from('practitioner_availability')
-            .insert(availabilityRows);
-
-          if (availError) {
-            console.error('Error updating availability:', availError);
-          }
-        }
-      }
-
-      // Mantener la versión base idéntica a la plantilla actual (no crítico si falla)
-      try {
-        await syncBaseVersionSlots(state.currentClinicId!, professional.id, availability);
-      } catch (syncError) {
-        console.error('Error syncing base availability version:', syncError);
-      }
-
-      // Actualizar tratamientos vinculados
-      await supabase.from('practitioner_treatments').delete().eq('practitioner_id', professional.id);
-      if (selectedTreatmentIds.length > 0) {
-        await supabase.from('practitioner_treatments').insert(
-          selectedTreatmentIds.map(tid => ({
-            clinic_id: state.currentClinicId!,
-            practitioner_id: professional.id,
-            treatment_type_id: tid,
-          }))
-        );
-      }
+      // Horarios (plantilla actual y versión base) y tratamientos vinculados
+      const failed = await savePractitionerDetails({
+        clinicId: state.currentClinicId,
+        practitionerId: professional.id,
+        availability,
+        treatmentIds: selectedTreatmentIds,
+      });
 
       // Disparar evento para refrescar listas
       window.dispatchEvent(new Event('practitionerUpdated'));
       window.dispatchEvent(new Event('treatmentUpdated'));
+
+      if (failed.length > 0) {
+        // El diálogo queda abierto con lo elegido, para volver a guardar
+        toast({
+          title: 'No se guardaron todos los cambios',
+          description: `No se pudieron guardar ${failed.join(' ni ')}. Vuelve a guardar para completarlo.`,
+          variant: 'destructive',
+        });
+        return;
+      }
 
       toast({
         title: 'Profesional actualizado',
@@ -319,7 +284,7 @@ export const EditProfessionalDialog = ({ professional, onClose }: EditProfession
       console.error('Error updating practitioner:', error);
       toast({
         title: 'Error al actualizar profesional',
-        description: error.message || 'Ocurrió un error inesperado',
+        description: saveErrorMessage(error, 'No se pudieron guardar los cambios. Inténtalo de nuevo.'),
         variant: 'destructive',
       });
     } finally {

@@ -18,6 +18,8 @@ import { KinesioCombobox } from '@/components/shared/KinesioCombobox';
 import { useToast } from '@/hooks/use-toast';
 import { useApp } from '@/contexts/AppContext';
 import { supabase } from '@/integrations/supabase/client';
+import { updateScheduleException } from '@/utils/scheduleExceptionStorage';
+import { saveErrorMessage } from '@/utils/saveErrors';
 import { cn } from '@/lib/utils';
 import type { ScheduleExceptionRow } from '@/hooks/useScheduleExceptions';
 
@@ -191,11 +193,7 @@ export const NewExceptionDialog = ({ open, onOpenChange, editingException }: New
 
       if (isEditing) {
         const dateISO = format(data.dateFrom, 'yyyy-MM-dd');
-        const { error } = await supabase
-          .from('schedule_exceptions')
-          .update({ ...basePayload, date: dateISO })
-          .eq('id', editingException!.id);
-        if (error) throw error;
+        await updateScheduleException(editingException!.id, { ...basePayload, date: dateISO });
         toast({ title: 'Excepción actualizada' });
       } else {
         const endDate = data.dateTo || data.dateFrom;
@@ -221,7 +219,7 @@ export const NewExceptionDialog = ({ open, onOpenChange, editingException }: New
       onOpenChange(false);
     } catch (err: any) {
       console.error('Error saving exception:', err);
-      toast({ title: 'Error', description: err.message || 'No se pudo guardar', variant: 'destructive' });
+      toast({ title: 'Error', description: saveErrorMessage(err, 'No se pudo guardar la excepción. Inténtalo de nuevo.'), variant: 'destructive' });
     } finally {
       setIsSaving(false);
     }

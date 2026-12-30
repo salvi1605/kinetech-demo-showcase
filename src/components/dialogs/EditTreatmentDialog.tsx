@@ -11,7 +11,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useApp } from '@/contexts/AppContext';
-import { supabase } from '@/integrations/supabase/client';
+import { replaceTreatmentPractitioners, updateTreatment } from '@/utils/treatmentStorage';
+import { saveErrorMessage } from '@/utils/saveErrors';
 import type { TreatmentWithPractitioners } from '@/hooks/useTreatments';
 
 const schema = z.object({
@@ -64,36 +65,25 @@ export const EditTreatmentDialog = ({ open, onOpenChange, treatment }: Props) =>
 
     try {
       // Update treatment_types
-      const { error: upErr } = await supabase
-        .from('treatment_types')
-        .update({
-          name: data.name,
-          default_duration_minutes: data.defaultDurationMinutes,
-          description: data.description || null,
-          max_concurrent: data.maxConcurrent,
-        } as any)
-        .eq('id', treatment.id);
-
-      if (upErr) throw upErr;
+      await updateTreatment(treatment.id, {
+        name: data.name,
+        default_duration_minutes: data.defaultDurationMinutes,
+        description: data.description || null,
+        max_concurrent: data.maxConcurrent,
+      });
 
       // Sync practitioner links: delete all then re-insert
-      await supabase
-        .from('practitioner_treatments' as any)
-        .delete()
-        .eq('treatment_type_id', treatment.id);
-
-      if (selectedPractitioners.length > 0) {
-        const links = selectedPractitioners.map(pid => ({
-          practitioner_id: pid,
-          treatment_type_id: treatment.id,
-          clinic_id: state.currentClinicId!,
-        }));
-
-        const { error: linkErr } = await supabase
-          .from('practitioner_treatments' as any)
-          .insert(links);
-
-        if (linkErr) throw linkErr;
+      try {
+        await replaceTreatmentPractitioners(state.currentClinicId, treatment.id, selectedPractitioners);
+      } catch (linkErr) {
+        console.error('Error saving treatment practitioners:', linkErr);
+        window.dispatchEvent(new Event('treatmentUpdated'));
+        toast({
+          title: 'No se guardaron todos los cambios',
+          description: 'No se pudieron guardar los profesionales del tratamiento. Vuelve a guardar para completarlo.',
+          variant: 'destructive',
+        });
+        return;
       }
 
       toast({ title: 'Tratamiento actualizado', description: `"${data.name}" se actualizó correctamente` });
@@ -101,7 +91,7 @@ export const EditTreatmentDialog = ({ open, onOpenChange, treatment }: Props) =>
       onOpenChange(false);
     } catch (err: any) {
       console.error(err);
-      toast({ title: 'Error', description: err.message || 'No se pudo actualizar', variant: 'destructive' });
+      toast({ title: 'Error', description: saveErrorMessage(err, 'No se pudo actualizar el tratamiento. Inténtalo de nuevo.'), variant: 'destructive' });
     } finally {
       setSaving(false);
     }

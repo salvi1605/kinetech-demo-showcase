@@ -15,6 +15,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { NewExceptionDialog } from '@/components/dialogs/NewExceptionDialog';
 import { NewHolidayDialog } from '@/components/dialogs/NewHolidayDialog';
 import { deleteHoliday } from '@/utils/holidayStorage';
+import { deleteScheduleException } from '@/utils/scheduleExceptionStorage';
+import { saveErrorMessage } from '@/utils/saveErrors';
+import { useHasRole } from '@/components/shared/RoleGuard';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { ALL_ARGENTINE_HOLIDAYS } from '@/constants/argentineHolidays';
 import type { ScheduleExceptionRow, HolidayRow } from '@/hooks/useScheduleExceptions';
@@ -35,6 +38,8 @@ export const Exceptions = () => {
   const { state } = useApp();
   const { toast } = useToast();
   const clinicId = state.currentClinicId;
+  // La base solo deja escribir feriados a admin/dueño de la clínica
+  const canManageHolidays = useHasRole(['admin_clinic', 'tenant_owner']);
 
   const [exceptions, setExceptions] = useState<ScheduleExceptionRow[]>([]);
   const [holidays, setHolidays] = useState<HolidayRow[]>([]);
@@ -107,13 +112,19 @@ export const Exceptions = () => {
       if (deleteTarget.type === 'holiday') {
         await deleteHoliday(deleteTarget.id);
       } else {
-        const { error } = await supabase.from('schedule_exceptions').delete().eq('id', deleteTarget.id);
-        if (error) throw error;
+        await deleteScheduleException(deleteTarget.id);
       }
-      toast({ title: `${deleteTarget.type === 'exception' ? 'Excepción' : 'Feriado'} eliminado` });
+      toast({ title: deleteTarget.type === 'exception' ? 'Excepción eliminada' : 'Feriado eliminado' });
       window.dispatchEvent(new Event('exceptionsUpdated'));
     } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+      console.error('Error deleting:', err);
+      toast({
+        title: 'Error',
+        description: deleteTarget.type === 'exception'
+          ? saveErrorMessage(err, 'No se pudo eliminar la excepción. Inténtalo de nuevo.')
+          : err.message,
+        variant: 'destructive',
+      });
     } finally {
       setDeleteTarget(null);
     }
@@ -292,16 +303,18 @@ export const Exceptions = () => {
 
         {/* Tab: Feriados */}
         <TabsContent value="holidays" className="space-y-4">
-          <div className="flex flex-wrap gap-3">
-            <Button onClick={() => { setEditingHoliday(null); setShowNewHoliday(true); }}>
-              <Plus className="h-4 w-4 mr-2" />
-              Agregar feriado
-            </Button>
-            <Button variant="outline" onClick={loadArgentineHolidays} disabled={loadingHolidaysBulk}>
-              {loadingHolidaysBulk ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Flag className="h-4 w-4 mr-2" />}
-              Cargar feriados AR {new Date().getFullYear()}/{new Date().getFullYear() + 1}
-            </Button>
-          </div>
+          {canManageHolidays && (
+            <div className="flex flex-wrap gap-3">
+              <Button onClick={() => { setEditingHoliday(null); setShowNewHoliday(true); }}>
+                <Plus className="h-4 w-4 mr-2" />
+                Agregar feriado
+              </Button>
+              <Button variant="outline" onClick={loadArgentineHolidays} disabled={loadingHolidaysBulk}>
+                {loadingHolidaysBulk ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Flag className="h-4 w-4 mr-2" />}
+                Cargar feriados AR {new Date().getFullYear()}/{new Date().getFullYear() + 1}
+              </Button>
+            </div>
+          )}
 
           {(loading && !initialLoaded) ? (
             <Card className="p-6 space-y-3">
@@ -313,11 +326,13 @@ export const Exceptions = () => {
             <EmptyState
               icon={<Flag className="h-12 w-12" />}
               title="No hay feriados cargados"
-              description="Agrega feriados manualmente o carga los feriados argentinos automáticamente"
-              action={{
+              description={canManageHolidays
+                ? 'Agrega feriados manualmente o carga los feriados argentinos automáticamente'
+                : 'Cuando la administración de la clínica cargue feriados, los verás aquí'}
+              action={canManageHolidays ? {
                 label: 'Cargar feriados AR',
                 onClick: loadArgentineHolidays,
-              }}
+              } : undefined}
             />
           ) : (
             <Card>
@@ -327,7 +342,7 @@ export const Exceptions = () => {
                     <TableHead>Fecha</TableHead>
                     <TableHead>Nombre</TableHead>
                     <TableHead className="hidden md:table-cell">País</TableHead>
-                    <TableHead className="w-[100px]">Acciones</TableHead>
+                    {canManageHolidays && <TableHead className="w-[100px]">Acciones</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -340,7 +355,7 @@ export const Exceptions = () => {
                       <TableCell className="hidden md:table-cell">
                         {hol.country_code || '—'}
                       </TableCell>
-                      <TableCell>
+                      {canManageHolidays && <TableCell>
                         <div className="flex gap-1">
                           <Button
                             variant="ghost"
@@ -359,7 +374,7 @@ export const Exceptions = () => {
                             <Trash2 className="h-4 w-4 text-destructive" />
                           </Button>
                         </div>
-                      </TableCell>
+                      </TableCell>}
                     </TableRow>
                   ))}
                 </TableBody>

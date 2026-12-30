@@ -15,10 +15,11 @@ import { toast } from '@/hooks/use-toast';
 import { PractitionerColorPickerModal } from '@/components/practitioners/PractitionerColorPickerModal';
 import { PractitionerTreatmentEditor } from '@/components/practitioners/PractitionerTreatmentEditor';
 import { PROFESSIONAL_COLORS } from '@/constants/paletteProfessional';
-import { AvailabilityEditor, type AvailabilityDay, type DayKey } from '@/components/practitioners/AvailabilityEditor';
+import { AvailabilityEditor, type AvailabilityDay } from '@/components/practitioners/AvailabilityEditor';
 import { supabase } from '@/integrations/supabase/client';
 import { Loader2 } from 'lucide-react';
-import { syncBaseVersionSlots } from '@/utils/availabilityVersionsStorage';
+import { savePractitionerDetails } from '@/utils/practitionerStorage';
+import { saveErrorMessage } from '@/utils/saveErrors';
 import { useAvailableUsersForPractitioner } from '@/hooks/useAvailableUsersForPractitioner';
 
 const professionalSchema = z.object({
@@ -138,17 +139,6 @@ export const NewProfessionalDialog = ({ onClose }: NewProfessionalDialogProps) =
     setIsSubmitting(true);
 
     try {
-      // Convertir availability al formato de BD
-      const dayKeyToNumber: Record<DayKey, number> = {
-        lun: 1,
-        mar: 2,
-        mié: 3,
-        jue: 4,
-        vie: 5,
-        sáb: 6,
-        dom: 0,
-      };
-
       const displayName = data.displayName || 
         `${data.prefix !== 'none' ? data.prefix + ' ' : ''}${data.firstName} ${data.lastName}`.trim();
 
@@ -175,65 +165,37 @@ export const NewProfessionalDialog = ({ onClose }: NewProfessionalDialogProps) =
         throw practitionerError;
       }
 
-      // Insertar disponibilidad si hay días activos
-      if (activeDays.length > 0 && newPractitioner) {
-        const availabilityRows = activeDays.flatMap(day =>
-          day.slots.map(slot => ({
-            clinic_id: state.currentClinicId!,
-            practitioner_id: newPractitioner.id,
-            weekday: dayKeyToNumber[day.day],
-            from_time: slot.from,
-            to_time: slot.to,
-            slot_minutes: 30,
-            capacity: day.capacity || 2,
-          }))
-        );
-
-        if (availabilityRows.length > 0) {
-          const { error: availError } = await supabase
-            .from('practitioner_availability')
-            .insert(availabilityRows);
-
-          if (availError) {
-            console.error('Error inserting availability:', availError);
-             // No es crítico, continuamos
-          }
-        }
-      }
-
-      // Crear la versión base idéntica a la plantilla inicial (no crítico si falla)
-      if (activeDays.length > 0 && newPractitioner) {
-        try {
-          await syncBaseVersionSlots(state.currentClinicId!, newPractitioner.id, availability);
-        } catch (syncError) {
-          console.error('Error syncing base availability version:', syncError);
-        }
-      }
-
-      // Insertar vínculos de tratamientos
-      if (selectedTreatmentIds.length > 0 && newPractitioner) {
-        const treatmentRows = selectedTreatmentIds.map(tid => ({
-          clinic_id: state.currentClinicId!,
-          practitioner_id: newPractitioner.id,
-          treatment_type_id: tid,
-        }));
-        await supabase.from('practitioner_treatments').insert(treatmentRows);
-      }
+      // Horarios (solo si hay días activos) y tratamientos vinculados
+      const failed = await savePractitionerDetails({
+        clinicId: state.currentClinicId,
+        practitionerId: newPractitioner.id,
+        availability: activeDays.length > 0 ? availability : null,
+        treatmentIds: selectedTreatmentIds,
+      });
 
       // Disparar evento para refrescar listas
       window.dispatchEvent(new Event('practitionerUpdated'));
 
-      toast({
-        title: 'Profesional creado',
-        description: `${displayName} ha sido agregado exitosamente`,
-      });
+      // El profesional ya existe: si algo falló se avisa y se cierra, para no crearlo dos veces
+      if (failed.length > 0) {
+        toast({
+          title: 'No se guardó todo el profesional',
+          description: `${displayName} se creó, pero no se pudieron guardar ${failed.join(' ni ')}. Ábrelo con «Editar», complétalo y guarda otra vez.`,
+          variant: 'destructive',
+        });
+      } else {
+        toast({
+          title: 'Profesional creado',
+          description: `${displayName} ha sido agregado exitosamente`,
+        });
+      }
 
       onClose();
     } catch (error: any) {
       console.error('Error creating practitioner:', error);
       toast({
         title: 'Error al crear profesional',
-        description: error.message || 'Ocurrió un error inesperado',
+        description: saveErrorMessage(error, 'No se pudo crear el profesional. Inténtalo de nuevo.'),
         variant: 'destructive',
       });
     } finally {

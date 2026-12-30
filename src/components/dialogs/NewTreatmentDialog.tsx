@@ -12,6 +12,8 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useApp } from '@/contexts/AppContext';
 import { supabase } from '@/integrations/supabase/client';
+import { addTreatmentPractitioners } from '@/utils/treatmentStorage';
+import { saveErrorMessage } from '@/utils/saveErrors';
 
 const schema = z.object({
   name: z.string().min(1, 'El nombre es requerido'),
@@ -57,43 +59,38 @@ export const NewTreatmentDialog = ({ open, onOpenChange }: Props) => {
           name: data.name,
           default_duration_minutes: data.defaultDurationMinutes,
           max_concurrent: data.maxConcurrent,
-        } as any)
+          description: data.description || null,
+        })
         .select('id')
         .single();
 
       if (ttErr) throw ttErr;
 
-      // Update description separately since it may not be in generated types yet
-      if (data.description) {
-        await supabase
-          .from('treatment_types')
-          .update({ description: data.description } as any)
-          .eq('id', tt.id);
+      // El tratamiento ya existe: si fallan los vínculos se avisa y se cierra, para no crearlo dos veces
+      let linksSaved = true;
+      try {
+        await addTreatmentPractitioners(state.currentClinicId, tt.id, selectedPractitioners);
+      } catch (linkErr) {
+        console.error('Error linking treatment practitioners:', linkErr);
+        linksSaved = false;
       }
 
-      // Insert practitioner links
-      if (selectedPractitioners.length > 0) {
-        const links = selectedPractitioners.map(pid => ({
-          practitioner_id: pid,
-          treatment_type_id: tt.id,
-          clinic_id: state.currentClinicId!,
-        }));
-
-        const { error: linkErr } = await supabase
-          .from('practitioner_treatments' as any)
-          .insert(links);
-
-        if (linkErr) throw linkErr;
+      if (linksSaved) {
+        toast({ title: 'Tratamiento creado', description: `"${data.name}" se creó correctamente` });
+      } else {
+        toast({
+          title: 'No se guardó todo el tratamiento',
+          description: `"${data.name}" se creó, pero no se pudieron guardar sus profesionales. Ábrelo desde la lista, selecciónalos y guarda otra vez.`,
+          variant: 'destructive',
+        });
       }
-
-      toast({ title: 'Tratamiento creado', description: `"${data.name}" se creó correctamente` });
       form.reset();
       setSelectedPractitioners([]);
       window.dispatchEvent(new Event('treatmentUpdated'));
       onOpenChange(false);
     } catch (err: any) {
       console.error(err);
-      toast({ title: 'Error', description: err.message || 'No se pudo crear el tratamiento', variant: 'destructive' });
+      toast({ title: 'Error', description: saveErrorMessage(err, 'No se pudo crear el tratamiento. Inténtalo de nuevo.'), variant: 'destructive' });
     } finally {
       setSaving(false);
     }

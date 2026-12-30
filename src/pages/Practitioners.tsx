@@ -14,11 +14,14 @@ import { usePractitioners, type PractitionerWithStatus } from '@/hooks/usePracti
 import { NewProfessionalDialog } from '@/components/dialogs/NewProfessionalDialog';
 import { EditProfessionalDialog } from '@/components/dialogs/EditProfessionalDialog';
 import { FloatingActionButton } from '@/components/shared/FloatingActionButton';
+import { useHasRole } from '@/components/shared/RoleGuard';
 import type { Practitioner } from '@/contexts/AppContext';
 
 export const Practitioners = () => {
   const { state, dispatch } = useApp();
   const navigate = useNavigate();
+  // La base solo deja escribir profesionales a admin/dueño
+  const canManage = useHasRole(['admin_clinic', 'tenant_owner']);
   const [showInactive, setShowInactive] = useState(false);
   const { practitioners, loading } = usePractitioners(state.currentClinicId, showInactive);
   const [searchTerm, setSearchTerm] = useState('');
@@ -65,10 +68,12 @@ export const Practitioners = () => {
               Mostrar inactivos
             </Label>
           </div>
-          <Button onClick={() => setShowNewProfessional(true)} className="hidden lg:flex">
-            <Plus className="h-4 w-4 mr-2" />
-            Nuevo Profesional
-          </Button>
+          {canManage && (
+            <Button onClick={() => setShowNewProfessional(true)} className="hidden lg:flex">
+              <Plus className="h-4 w-4 mr-2" />
+              Nuevo Profesional
+            </Button>
+          )}
         </div>
       </div>
 
@@ -164,14 +169,16 @@ export const Practitioners = () => {
                 >
                   Ver Agenda
                 </Button>
-                <Button 
-                  variant="default" 
-                  size="sm" 
-                  className="flex-1" 
-                  onClick={() => setEditingProfessional(practitioner)}
-                >
-                  {practitioner.isActive ? 'Editar' : 'Reactivar'}
-                </Button>
+                {canManage && (
+                  <Button 
+                    variant="default" 
+                    size="sm" 
+                    className="flex-1" 
+                    onClick={() => setEditingProfessional(practitioner)}
+                  >
+                    {practitioner.isActive ? 'Editar' : 'Reactivar'}
+                  </Button>
+                )}
               </div>
             </CardContent>
           </Card>
@@ -202,25 +209,29 @@ export const Practitioners = () => {
             </CardTitle>
             <CardDescription className="mb-4">
               {showInactive 
-                ? 'Comienza agregando el primer profesional'
-                : 'Activa el toggle "Mostrar inactivos" o agrega un nuevo profesional'
+                ? (canManage ? 'Comienza agregando el primer profesional' : 'Todavía no hay profesionales cargados en la clínica')
+                : (canManage ? 'Activa el toggle "Mostrar inactivos" o agrega un nuevo profesional' : 'Activa "Mostrar inactivos" para ver a los profesionales inactivos')
               }
             </CardDescription>
-            <Button onClick={() => setShowNewProfessional(true)}>
-              <Plus className="h-4 w-4 mr-2" />
-              Agregar Primer Profesional
-            </Button>
+            {canManage && (
+              <Button onClick={() => setShowNewProfessional(true)}>
+                <Plus className="h-4 w-4 mr-2" />
+                Agregar Primer Profesional
+              </Button>
+            )}
           </CardContent>
         </Card>
       )}
 
       {/* FAB for mobile */}
-      <FloatingActionButton
-        onClick={() => setShowNewProfessional(true)}
-        ariaLabel="Nuevo Profesional"
-      >
-        <Plus className="h-6 w-6" />
-      </FloatingActionButton>
+      {canManage && (
+        <FloatingActionButton
+          onClick={() => setShowNewProfessional(true)}
+          ariaLabel="Nuevo Profesional"
+        >
+          <Plus className="h-6 w-6" />
+        </FloatingActionButton>
+      )}
 
       {/* Dialogs */}
       {showNewProfessional && <NewProfessionalDialog onClose={() => setShowNewProfessional(false)} />}

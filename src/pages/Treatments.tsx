@@ -5,13 +5,15 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { RoleGuard } from '@/components/shared/RoleGuard';
+import { RoleGuard, useHasRole } from '@/components/shared/RoleGuard';
 import { useTreatments, type TreatmentWithPractitioners } from '@/hooks/useTreatments';
 import { NewTreatmentDialog } from '@/components/dialogs/NewTreatmentDialog';
 import { EditTreatmentDialog } from '@/components/dialogs/EditTreatmentDialog';
 
 export default function Treatments() {
   const { treatments, loading } = useTreatments();
+  // La base solo deja editar tratamientos a admin/dueño; para el resto la tarjeta es solo lectura
+  const canEdit = useHasRole(['admin_clinic', 'tenant_owner']);
   const [search, setSearch] = useState('');
   const [showNew, setShowNew] = useState(false);
   const [editTarget, setEditTarget] = useState<TreatmentWithPractitioners | null>(null);
@@ -78,8 +80,8 @@ export default function Treatments() {
           {filtered.map(t => (
             <Card
               key={t.id}
-              className="cursor-pointer hover:shadow-md transition-shadow"
-              onClick={() => setEditTarget(t)}
+              className={canEdit ? 'cursor-pointer hover:shadow-md transition-shadow' : undefined}
+              onClick={canEdit ? () => setEditTarget(t) : undefined}
             >
               <CardContent className="p-4 space-y-3">
                 <div className="flex items-center gap-2">
