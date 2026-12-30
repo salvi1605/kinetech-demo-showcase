@@ -416,16 +416,6 @@ export const Login = () => {
           </CardContent>
         </Card>
 
-        {/* Link to Create Clinic */}
-        <div className="text-center">
-          <button
-            onClick={() => navigate('/create-clinic')}
-            className="text-sm text-muted-foreground hover:text-primary underline-offset-4 hover:underline"
-          >
-            ¿Crear mi clínica?
-          </button>
-        </div>
-
         {/* Forgot Password Dialog */}
         <Dialog open={showForgotPassword} onOpenChange={setShowForgotPassword}>
           <DialogContent>
