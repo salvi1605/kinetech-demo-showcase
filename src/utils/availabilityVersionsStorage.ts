@@ -345,8 +345,21 @@ const idsOf = (rows: { id: string }[] | null) => (rows || []).map(r => r.id);
 
 const deleteByIds = async (table: 'practitioner_availability' | 'availability_version_slots', ids: string[]) => {
   if (ids.length === 0) return;
-  const { error } = await supabase.from(table).delete().in('id', ids);
+  const { data: deleted, error } = await supabase.from(table).delete().in('id', ids).select('id');
   if (error) throw error;
+
+  // Un borrado sin permiso no da error: devuelve menos filas. Se confirma qué quedó, porque en un
+  // reintento también faltan las que ya se habían borrado antes.
+  const deletedIds = new Set(idsOf(deleted));
+  const missing = ids.filter(id => !deletedIds.has(id));
+  if (missing.length === 0) return;
+  const { data: remaining, error: checkError } = await supabase.from(table).select('id').in('id', missing);
+  if (checkError) throw checkError;
+  if (!remaining || remaining.length > 0) throw new Error(`${table}: rows were not deleted`);
+};
+
+const assertAllInserted = (ids: string[], expected: number) => {
+  if (ids.length !== expected) throw new Error(`Expected ${expected} inserted rows, got ${ids.length}`);
 };
 
 /**
@@ -412,6 +425,7 @@ const copyRowsToTarget = async (
       .select('id');
     if (newLegacy.error) throw newLegacy.error;
     newLegacyIds = idsOf(newLegacy.data);
+    assertAllInserted(newLegacyIds, rows.length);
 
     const newSlots = await supabase
       .from('availability_version_slots')
@@ -428,6 +442,7 @@ const copyRowsToTarget = async (
       .select('id');
     if (newSlots.error) throw newSlots.error;
     newBaseSlotIds = idsOf(newSlots.data);
+    assertAllInserted(newBaseSlotIds, rows.length);
 
     inserted = true;
     await removeOld();

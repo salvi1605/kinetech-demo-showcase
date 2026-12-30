@@ -14,6 +14,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useApp } from '@/contexts/AppContext';
 import { supabase } from '@/integrations/supabase/client';
 import { updateHoliday } from '@/utils/holidayStorage';
+import { saveErrorMessage } from '@/utils/saveErrors';
 import { cn } from '@/lib/utils';
 import type { HolidayRow } from '@/hooks/useScheduleExceptions';
 
@@ -74,7 +75,7 @@ export const NewHolidayDialog = ({ open, onOpenChange, editingHoliday }: NewHoli
       onOpenChange(false);
     } catch (err: any) {
       console.error('Error saving holiday:', err);
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+      toast({ title: 'Error', description: saveErrorMessage(err, 'No se pudo guardar el feriado. Inténtalo de nuevo.'), variant: 'destructive' });
     }
   };
 

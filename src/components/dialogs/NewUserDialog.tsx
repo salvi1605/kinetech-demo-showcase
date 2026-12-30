@@ -26,7 +26,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { invokeUserFunction } from "@/utils/userManagementFunctions";
+import { saveErrorMessage } from "@/utils/saveErrors";
 import { Loader2, Eye, EyeOff, Copy, Check } from "lucide-react";
 import {
   AlertDialog,
@@ -44,6 +45,8 @@ const newUserSchema = z.object({
   password: z.string().min(8, "Mínimo 8 caracteres"),
   roleId: z.string().min(1, "Rol requerido"),
 });
+
+const CREATE_USER_ERROR = "No se pudo crear el usuario. Inténtalo de nuevo.";
 
 type NewUserFormData = z.infer<typeof newUserSchema>;
 
@@ -87,21 +90,13 @@ export function NewUserDialog({
   const onSubmit = async (data: NewUserFormData) => {
     setIsLoading(true);
     try {
-      const { data: result, error } = await supabase.functions.invoke("create-user", {
-        body: {
-          email: data.email,
-          password: data.password,
-          fullName: data.fullName,
-          roleId: data.roleId,
-          clinicId: clinicId,
-        },
-      });
-
-      if (error) throw error;
-
-      if (result?.error) {
-        throw new Error(result.error);
-      }
+      await invokeUserFunction("create-user", {
+        email: data.email,
+        password: data.password,
+        fullName: data.fullName,
+        roleId: data.roleId,
+        clinicId: clinicId,
+      }, CREATE_USER_ERROR);
 
       setCreatedUserInfo({ email: data.email, password: data.password });
       setShowSuccessDialog(true);
@@ -110,7 +105,7 @@ export function NewUserDialog({
     } catch (error: any) {
       toast({
         title: "Error",
-        description: error.message || "No se pudo crear el usuario",
+        description: saveErrorMessage(error, CREATE_USER_ERROR),
         variant: "destructive",
       });
     } finally {

@@ -60,7 +60,7 @@ export default function PublicLayout({ children }: PublicLayoutProps) {
               size="sm"
               onClick={toggleLocale}
               className="gap-1.5 text-xs font-semibold"
-              aria-label="Toggle language"
+              aria-label={t.nav.switchLanguage}
             >
               <Globe className="h-4 w-4" />
               {locale === "es" ? "EN" : "ES"}
@@ -76,7 +76,7 @@ export default function PublicLayout({ children }: PublicLayoutProps) {
               variant="ghost"
               size="icon"
               onClick={() => setMobileOpen(true)}
-              aria-label="Open menu"
+              aria-label={t.nav.openMenu}
             >
               <Menu className="h-5 w-5" />
             </Button>

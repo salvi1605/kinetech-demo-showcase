@@ -83,7 +83,7 @@ export const ClinicalHistoryBlock = forwardRef<ClinicalHistoryBlockHandle, Clini
           const draft = JSON.parse(draftJson);
           toast({
             title: 'Borrador pendiente',
-            description: `Hay cambios sin sincronizar para la cita del ${e.date} ${e.time}.`,
+            description: `Hay cambios sin sincronizar para el turno del ${e.date} ${e.time}.`,
           });
         }
       } catch {}
@@ -520,7 +520,7 @@ export const ClinicalHistoryBlock = forwardRef<ClinicalHistoryBlockHandle, Clini
                           maxLength={3000}
                           readOnly={!canEdit(entry)}
                           placeholder={
-                            entry.date === today && !entry.text ? 'Escribe la evolución de esta cita…' : undefined
+                            entry.date === today && !entry.text ? 'Escribe la evolución de este turno…' : undefined
                           }
                           className="min-h-[48px] flex-1"
                         />

@@ -44,14 +44,14 @@ export default function PractitionerPatientsReport({ dateFrom, dateTo, practitio
               Total pacientes distintos en el período: <span className="tabular-nums">{data.totalDistinctPatients}</span>
             </h3>
             <p className="text-sm text-muted-foreground">
-              Turnos completados: <span className="tabular-nums">{data.totalAppointments}</span>
+              Turnos en estado Asistió: <span className="tabular-nums">{data.totalAppointments}</span>
             </p>
           </div>
         </div>
         <p className="flex items-start gap-2 text-xs text-muted-foreground">
           <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
-            Solo cuenta turnos completados. Un paciente que se atendió con varios profesionales o tratamientos aparece
+            Solo cuenta turnos en estado Asistió. Un paciente que se atendió con varios profesionales o tratamientos aparece
             en cada fila que le corresponde, pero cuenta una sola vez en el total del período, así que el total puede ser
             menor que la suma de las filas.
           </span>

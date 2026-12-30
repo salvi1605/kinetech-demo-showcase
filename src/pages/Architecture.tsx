@@ -33,8 +33,8 @@ export default function Architecture() {
                 <li><code className="bg-muted px-1 rounded">supabase.auth.signUp()</code> crea usuario en <code className="bg-muted px-1 rounded">auth.users</code></li>
                 <li>Trigger <code className="bg-muted px-1 rounded">sync_auth_user</code> vincula <code className="bg-muted px-1 rounded">auth_user_id</code> con <code className="bg-muted px-1 rounded">public.users</code> si existe email</li>
                 <li>Edge function <code className="bg-muted px-1 rounded">create-user</code> crea registro en <code className="bg-muted px-1 rounded">public.users</code> + asigna rol en <code className="bg-muted px-1 rounded">user_roles</code></li>
-                <li>Si es primer usuario → crea clínica + asigna <code className="bg-muted px-1 rounded">tenant_owner</code> + <code className="bg-muted px-1 rounded">admin_clinic</code></li>
-                <li>Redirect a <code className="bg-muted px-1 rounded">/select-clinic</code> o <code className="bg-muted px-1 rounded">/create-clinic</code></li>
+                <li>Las clínicas solo las crea un <code className="bg-muted px-1 rounded">super_admin</code></li>
+                <li>Redirect a <code className="bg-muted px-1 rounded">/select-clinic</code>, o a <code className="bg-muted px-1 rounded">/no-access</code> si aún no tiene clínica asignada</li>
               </ol>
             </div>
 
@@ -67,7 +67,7 @@ export default function Architecture() {
     EF-->>FE: { userId, roles }
     FE->>FE: Check clinic count
     alt No clinics
-        FE->>U: Redirect /create-clinic
+        FE->>U: Redirect /no-access
     else 1+ clinics
         FE->>U: Redirect /select-clinic
     end`}
@@ -229,13 +229,12 @@ $$ LANGUAGE sql STABLE SECURITY DEFINER;`}
                 <pre className="text-xs overflow-x-auto whitespace-pre-wrap">
 {`flowchart TD
     A[Usuario autenticado] --> B{¿Cuántas clínicas?}
-    B -->|0| C[/create-clinic/]
+    B -->|0| C[/no-access/]
     B -->|1| D[Auto-select + /calendar]
     B -->|2+| E[/select-clinic/]
     
-    C --> F[Crear clínica]
-    F --> G[Asignar tenant_owner + admin_clinic]
-    G --> D
+    C --> F[Un administrador le asigna acceso]
+    F --> A
     
     E --> H[Usuario elige clínica]
     H --> I[AppContext.currentClinicId = selected]

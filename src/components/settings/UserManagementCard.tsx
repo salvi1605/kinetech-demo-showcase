@@ -9,6 +9,7 @@ import { useClinicUsers, UserWithRole, Role } from '@/hooks/useClinicUsers';
 import { NewUserDialog } from '@/components/dialogs/NewUserDialog';
 import { EditUserDialog } from '@/components/dialogs/EditUserDialog';
 import { removeUserFromClinic } from '@/utils/clinicUserRolesStorage';
+import { saveErrorMessage } from '@/utils/saveErrors';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -78,7 +79,7 @@ export function UserManagementCard({ clinicId, clinicName, clinics }: UserManage
     } catch (error: any) {
       toast({
         title: "Error",
-        description: error.message || "No se pudo eliminar el usuario",
+        description: saveErrorMessage(error, "No se pudo quitar el acceso del usuario. Inténtalo de nuevo."),
         variant: "destructive",
       });
     } finally {

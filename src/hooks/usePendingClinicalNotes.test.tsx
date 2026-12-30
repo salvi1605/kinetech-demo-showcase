@@ -24,6 +24,8 @@ mock.module('@/integrations/supabase/client', () => ({
 mock.module('react-router-dom', () => ({
   useNavigate: () => () => undefined,
   useSearchParams: () => [new URLSearchParams(), () => {}],
+  useParams: () => ({}),
+  Link: () => null,
 }));
 
 const { usePendingClinicalNotes } = await import('./usePendingClinicalNotes');

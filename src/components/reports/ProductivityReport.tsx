@@ -21,7 +21,7 @@ export default function ProductivityReport({ dateFrom, dateTo }: Props) {
   const handleExportCSV = () => {
     if (!data) return;
     exportToCSV('reporte-productividad',
-      ['Profesional', 'Agendados', 'Completados', 'No-shows', '% No-show', 'Completados por día', 'Hs completadas', 'Hs disponibles'],
+      ['Profesional', 'Total de turnos', 'Asistió', 'No Asistió', '% No Asistió', 'Asistió por día', 'Hs asistidas', 'Hs disponibles'],
       data.map(p => [p.name, p.booked, p.completed, p.noShows, p.noShowPct, p.avgPerDay, p.effectiveHours, p.availableHours])
     );
   };
@@ -46,13 +46,13 @@ export default function ProductivityReport({ dateFrom, dateTo }: Props) {
             <YAxis type="category" dataKey="name" width={90} className="text-xs" />
             <Tooltip />
             <Legend />
-            <Bar dataKey="booked" name="Agendados" radius={[0, 4, 4, 0]}>
+            <Bar dataKey="booked" name="Total de turnos" radius={[0, 4, 4, 0]}>
               {data.map((entry, i) => (
                 <Cell key={i} fill={entry.color} />
               ))}
             </Bar>
-            <Bar dataKey="completed" name="Completados" fill="hsl(var(--accent))" radius={[0, 4, 4, 0]} />
-            <Bar dataKey="noShows" name="No-Shows" fill="hsl(var(--destructive))" radius={[0, 4, 4, 0]} />
+            <Bar dataKey="completed" name="Asistió" fill="hsl(var(--accent))" radius={[0, 4, 4, 0]} />
+            <Bar dataKey="noShows" name="No Asistió" fill="hsl(var(--destructive))" radius={[0, 4, 4, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -69,12 +69,12 @@ export default function ProductivityReport({ dateFrom, dateTo }: Props) {
           <TableHeader>
             <TableRow>
               <TableHead>Profesional</TableHead>
-              <TableHead className="text-right">Agendados</TableHead>
-              <TableHead className="text-right">Completados</TableHead>
-              <TableHead className="text-right">No-Shows</TableHead>
-              <TableHead className="text-right">% No-Show</TableHead>
-              <TableHead className="text-right">Completados/Día</TableHead>
-              <TableHead className="text-right">Hs Completadas</TableHead>
+              <TableHead className="text-right">Total de turnos</TableHead>
+              <TableHead className="text-right">Asistió</TableHead>
+              <TableHead className="text-right">No Asistió</TableHead>
+              <TableHead className="text-right">% No Asistió</TableHead>
+              <TableHead className="text-right">Asistió/Día</TableHead>
+              <TableHead className="text-right">Hs Asistidas</TableHead>
               <TableHead className="text-right">Hs Disponibles</TableHead>
             </TableRow>
           </TableHeader>

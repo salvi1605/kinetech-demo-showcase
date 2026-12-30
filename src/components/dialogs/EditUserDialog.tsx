@@ -11,17 +11,22 @@ import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { invokeUserFunction } from "@/utils/userManagementFunctions";
+import { saveErrorMessage } from "@/utils/saveErrors";
 import { Key, Loader2 } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
+  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+
+const UPDATE_USER_ERROR = "No se pudo actualizar el usuario. Inténtalo de nuevo.";
+const RESET_PASSWORD_ERROR = "No se pudo restablecer la contraseña. Inténtalo de nuevo.";
 
 const ROLE_LABELS: Record<string, string> = {
   tenant_owner: "Propietario",
@@ -70,6 +75,7 @@ export function EditUserDialog({
 }: EditUserDialogProps) {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [showResetDialog, setShowResetDialog] = useState(false);
   const [tempPassword, setTempPassword] = useState("");
 
@@ -119,10 +125,7 @@ export function EditUserDialog({
     setIsLoading(true);
     try {
       // Update profile
-      const { error: profileError } = await supabase.functions.invoke("update-user", {
-        body: { action: "update_profile", userId: user.id, fullName, email },
-      });
-      if (profileError) throw profileError;
+      await invokeUserFunction("update-user", { action: "update_profile", userId: user.id, fullName, email }, UPDATE_USER_ERROR);
 
       // Update roles (multi-role)
       const originalRoles = user.user_roles
@@ -133,18 +136,12 @@ export function EditUserDialog({
       const rolesChanged = JSON.stringify(originalRoles) !== JSON.stringify(newRoles);
 
       if (rolesChanged) {
-        const { error: rolesError } = await supabase.functions.invoke("update-user", {
-          body: { action: "update_roles", userId: user.id, roleIds: selectedRoles, clinicId },
-        });
-        if (rolesError) throw rolesError;
+        await invokeUserFunction("update-user", { action: "update_roles", userId: user.id, roleIds: selectedRoles, clinicId }, UPDATE_USER_ERROR);
       }
 
       // Update active status if changed
       if (isActive !== (user.is_active ?? true)) {
-        const { error: statusError } = await supabase.functions.invoke("update-user", {
-          body: { action: "toggle_active", userId: user.id, isActive },
-        });
-        if (statusError) throw statusError;
+        await invokeUserFunction("update-user", { action: "toggle_active", userId: user.id, isActive }, UPDATE_USER_ERROR);
       }
 
       toast({ title: "Usuario actualizado", description: "Los cambios se guardaron correctamente" });
@@ -153,7 +150,7 @@ export function EditUserDialog({
     } catch (error: any) {
       toast({
         title: "Error",
-        description: error.message || "No se pudo actualizar el usuario",
+        description: saveErrorMessage(error, UPDATE_USER_ERROR),
         variant: "destructive",
       });
     } finally {
@@ -165,17 +162,15 @@ export function EditUserDialog({
     if (!user) return;
     setIsLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("update-user", {
-        body: { action: "reset_password", userId: user.id, resetPassword: true },
-      });
-      if (error) throw error;
+      const data = await invokeUserFunction("update-user", { action: "reset_password", userId: user.id, resetPassword: true }, RESET_PASSWORD_ERROR);
+      if (!data?.tempPassword) throw new Error("missing temporary password");
       setTempPassword(data.tempPassword);
       setShowResetDialog(true);
       toast({ title: "Contraseña restablecida", description: "Se generó una nueva contraseña temporal" });
     } catch (error: any) {
       toast({
         title: "Error",
-        description: error.message || "No se pudo restablecer la contraseña",
+        description: saveErrorMessage(error, RESET_PASSWORD_ERROR),
         variant: "destructive",
       });
     } finally {
@@ -249,7 +244,7 @@ export function EditUserDialog({
               <Button
                 type="button"
                 variant="outline"
-                onClick={handleResetPassword}
+                onClick={() => setConfirmResetOpen(true)}
                 disabled={isLoading}
                 className="flex-1"
               >
@@ -275,6 +270,22 @@ export function EditUserDialog({
           </div>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={confirmResetOpen} onOpenChange={setConfirmResetOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Restablecer la contraseña?</AlertDialogTitle>
+            <AlertDialogDescription>
+              La contraseña actual de {user?.full_name} dejará de funcionar de inmediato. Se generará una contraseña
+              temporal que tendrás que compartirle para que pueda volver a entrar.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleResetPassword}>Sí, restablecer</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={showResetDialog} onOpenChange={setShowResetDialog}>
         <AlertDialogContent>

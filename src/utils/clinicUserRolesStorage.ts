@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { assertRowsSaved } from '@/utils/saveErrors';
 
 /**
  * Cambios de acceso de un usuario a UNA clínica, escritos directamente en la tabla de roles.
@@ -9,12 +10,6 @@ import { supabase } from '@/integrations/supabase/client';
  */
 export const NO_PERMISSION_OVER_USER = 'No tienes permisos sobre este usuario';
 
-const assertChanged = (rows: unknown[] | null) => {
-  if (!rows || rows.length === 0) {
-    throw new Error(NO_PERMISSION_OVER_USER);
-  }
-};
-
 /** Activa o desactiva todos los roles del usuario en la clínica. */
 export async function setClinicUserActive(clinicId: string, userId: string, active: boolean): Promise<void> {
   const { data, error } = await supabase
@@ -24,7 +19,7 @@ export async function setClinicUserActive(clinicId: string, userId: string, acti
     .eq('clinic_id', clinicId)
     .select('id');
   if (error) throw error;
-  assertChanged(data);
+  assertRowsSaved(data, NO_PERMISSION_OVER_USER);
 }
 
 /** Quita al usuario de la clínica (borra sus roles ahí; la cuenta no se toca). */
@@ -36,5 +31,5 @@ export async function removeUserFromClinic(clinicId: string, userId: string): Pr
     .eq('clinic_id', clinicId)
     .select('id');
   if (error) throw error;
-  assertChanged(data);
+  assertRowsSaved(data, NO_PERMISSION_OVER_USER);
 }

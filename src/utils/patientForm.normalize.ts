@@ -2,7 +2,6 @@ import { parseSmartDOB, toStoreDOB } from './dateUtils';
 
 export type Lateralidad = 'Derecha' | 'Izquierda' | 'Bilateral' | '';
 export type ObraSocial = 'osde' | 'luis_pasteur' | 'particular' | '';
-export type ReminderPref = '24h' | 'none' | '';
 
 export type PatientForm = {
   identificacion: {
@@ -37,7 +36,6 @@ export type PatientForm = {
     sesionesAutorizadas?: number;
     copago?: number;
     contactAuth: { whatsapp: boolean; email: boolean; };
-    reminderPref: ReminderPref;
   };
 };
 
@@ -70,7 +68,6 @@ export const normalizePatientForm = (f: PatientForm): PatientForm => {
         whatsapp: !!f.seguro?.contactAuth?.whatsapp,
         email: !!f.seguro?.contactAuth?.email,
       },
-      reminderPref: f.seguro?.reminderPref ?? 'none',
     }
   };
 
@@ -160,7 +157,6 @@ export const toFormFromPatient = (p: any): PatientForm => {
       whatsapp: !!p?.seguro?.contactAuth?.whatsapp,
       email: !!p?.seguro?.contactAuth?.email,
     },
-    reminderPref: p?.seguro?.reminderPref ?? 'none',
   }
   };
 };

@@ -28,6 +28,7 @@ import { EditPatientDialogV2 } from '@/components/patients/EditPatientDialogV2';
 import { PatientUploadDocumentDialog, type PatientDocument } from '@/components/patients/PatientUploadDocumentDialog';
 import { supabase } from '@/integrations/supabase/client';
 import { usePatientDocuments } from '@/hooks/usePatientDocuments';
+import { LoadErrorAlert } from '@/components/shared/LoadErrorAlert';
 import { RoleGuard } from '@/components/shared/RoleGuard';
 import { ReminderActions } from '@/components/shared/ReminderActions';
 import { SendAppointmentInfoDialog } from '@/components/dialogs/SendAppointmentInfoDialog';
@@ -46,7 +47,7 @@ export const PatientDetailTabs = () => {
   const { toast } = useToast();
   const { patients: dbPatients, loading: loadingPatients, refetch: refetchPatients } = usePatients(state.currentClinicId);
   const { practitioners: dbPractitioners } = usePractitioners(state.currentClinicId);
-  const { documents: patientDocuments, loading: loadingDocuments, refetch: refetchDocuments, deleteDocument, getSignedUrl } = usePatientDocuments(id, state.currentClinicId);
+  const { documents: patientDocuments, loading: loadingDocuments, loadError: documentsLoadError, refetch: refetchDocuments, deleteDocument, getSignedUrl } = usePatientDocuments(id, state.currentClinicId);
   const [showWizard, setShowWizard] = useState(false);
   const [editingData, setEditingData] = useState(false);
   const [editingInsurance, setEditingInsurance] = useState(false);
@@ -252,7 +253,6 @@ export const PatientDetailTabs = () => {
           copago: patient.seguro?.copago || 0,
           contact_auth_whatsapp: patient.seguro?.contactAuth?.whatsapp || false,
           contact_auth_email: patient.seguro?.contactAuth?.email || false,
-          reminder_preference: patient.seguro?.reminderPref || 'none',
           updated_at: new Date().toISOString(),
         })
         .eq('id', patient.id);
@@ -348,7 +348,7 @@ export const PatientDetailTabs = () => {
           <RoleGuard allowedRoles={['admin_clinic', 'tenant_owner', 'receptionist']}>
             <Button variant="outline" size="sm" onClick={() => navigate(`/calendar?patientId=${patient.id}`)}>
               <CalendarPlus className="h-4 w-4 sm:mr-2" />
-              <span className="hidden sm:inline">Crear cita</span>
+              <span className="hidden sm:inline">Crear turno</span>
             </Button>
           </RoleGuard>
           <Button size="sm" onClick={() => setShowWizard(true)}>
@@ -486,7 +486,7 @@ export const PatientDetailTabs = () => {
                         <p className="text-2xl font-bold text-destructive">
                           {patientAppointments.filter(a => a.status === 'no_show').length}
                         </p>
-                        <p className="text-sm text-muted-foreground">No asistió</p>
+                        <p className="text-sm text-muted-foreground">No Asistió</p>
                       </div>
                       <div className="text-center">
                         <p className="text-2xl font-bold text-accent">
@@ -498,7 +498,7 @@ export const PatientDetailTabs = () => {
                         <p className="text-2xl font-bold text-warning">
                           {nextAppointment ? formatDisplayDate(parseLocalDate(nextAppointment.date)) : '-'}
                         </p>
-                        <p className="text-sm text-muted-foreground">Próxima Cita</p>
+                        <p className="text-sm text-muted-foreground">Próximo Turno</p>
                       </div>
                     </div>
                   );
@@ -633,7 +633,7 @@ export const PatientDetailTabs = () => {
                   />
                 </div>
                 <div>
-                  <Label>E-mail</Label>
+                  <Label>Email</Label>
                   <Input
                     value={patient.identificacion?.email || patient.email}
                     onChange={(e) => handleFieldUpdate('identificacion', { ...patient.identificacion, email: e.target.value })}
@@ -712,7 +712,7 @@ export const PatientDetailTabs = () => {
                       }
                       disabled={!editingData}
                     />
-                    <label htmlFor="auth-email-tabs" className="font-normal text-sm">E-mail</label>
+                    <label htmlFor="auth-email-tabs" className="font-normal text-sm">Email</label>
                   </div>
                   <EmailConsentStatus
                     authorized={!!patient.seguro?.contactAuth?.email}
@@ -720,25 +720,6 @@ export const PatientDetailTabs = () => {
                     savedAuthorizedAt={savedPatient?.seguro?.contactAuthEmailAt}
                   />
                 </div>
-              </div>
-
-              <Separator className="my-4" />
-
-              <div>
-                <Label>Preferencia de Recordatorio</Label>
-                <Select
-                  value={patient.seguro?.reminderPref || 'none'}
-                  onValueChange={(value) => handleFieldUpdate('seguro', { ...patient.seguro, reminderPref: value })}
-                  disabled={!editingData}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Seleccionar método" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="24h">24 horas antes</SelectItem>
-                    <SelectItem value="none">Sin recordatorios</SelectItem>
-                  </SelectContent>
-                </Select>
               </div>
             </CardContent>
           </Card>
@@ -889,6 +870,12 @@ export const PatientDetailTabs = () => {
                 <div className="text-center py-12">
                   <p className="text-muted-foreground">Cargando documentos...</p>
                 </div>
+              ) : documentsLoadError ? (
+                <LoadErrorAlert
+                  title="No se pudieron cargar los documentos"
+                  description="Los documentos del paciente siguen guardados. Inténtalo de nuevo."
+                  onRetry={refetchDocuments}
+                />
               ) : patientDocuments && patientDocuments.length > 0 ? (
                 <Table>
                   <TableHeader>

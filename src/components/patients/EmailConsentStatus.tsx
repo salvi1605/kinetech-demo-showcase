@@ -11,7 +11,7 @@ interface EmailConsentStatusProps {
   savedAuthorizedAt?: string | null;
 }
 
-/** Texto bajo la casilla «E-mail» de las autorizaciones de contacto. */
+/** Texto bajo la casilla «Email» de las autorizaciones de contacto. */
 export function EmailConsentStatus({ authorized, savedAuthorized, savedAuthorizedAt }: EmailConsentStatusProps) {
   return (
     <p className="pl-7 text-xs text-muted-foreground" data-testid="email-consent-status" aria-live="polite">

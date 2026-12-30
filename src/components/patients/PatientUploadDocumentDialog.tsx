@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Upload, X, Loader2 } from 'lucide-react';
+import { saveErrorMessage } from '@/utils/saveErrors';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 
@@ -130,7 +131,7 @@ export function PatientUploadDocumentDialog({
       console.error('Error uploading document:', error);
       toast({
         title: 'Error al subir documento',
-        description: error.message || 'No se pudo subir el archivo. Intenta de nuevo.',
+        description: saveErrorMessage(error, 'No se pudo subir el archivo. Inténtalo de nuevo.'),
         variant: 'destructive',
       });
     } finally {

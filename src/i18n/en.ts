@@ -9,6 +9,8 @@ export const en: Translations = {
     privacy: "Privacy",
     records: "Medical records",
     login: "Sign In",
+    switchLanguage: "Switch language to Spanish",
+    openMenu: "Open menu",
   },
   footer: {
     rights: "All rights reserved.",
@@ -315,7 +317,7 @@ export const en: Translations = {
       { q: "Do I need to install anything?", a: "No. AgendixPro runs in the browser on computer, tablet or phone. You only need an internet connection." },
       { q: "Is it suitable for my clinic or practice?", a: "Yes. It's built for physiotherapy clinics, rehabilitation centers and practitioners who work by appointment, with one or several practitioners." },
       { q: "Is my data and my patients' data secure?", a: "Each user signs in with their own account and role, and only sees their clinic's information. Data is backed up automatically." },
-      { q: "How much does it cost?", a: "The monthly plan is USD 250 and includes support and updates. Initial implementation is from USD 250 (one-time): USD 250 base + USD 150 per additional location + USD 30 per additional professional." },
+      { q: "How much does it cost?", a: "The monthly plan costs USD 250/month for up to 6 professionals, plus USD 30/month for each additional professional, and includes support and updates. Initial implementation is from USD 250 (one-time): USD 250 base + USD 150 per additional location + USD 30 per additional professional." },
       { q: "How long does it take to get started?", a: "It depends on the clinic's size. We set up practitioners and hours with your team and support you during the first days." },
       { q: "Do you offer support?", a: "Yes. The service includes support for questions, maintenance and adjustments to your clinic's needs." },
     ],
@@ -466,6 +468,30 @@ export const en: Translations = {
     s5title: "5. Contact",
     s5body: "To request a cancellation or inquire about refunds, ",
     s5emailButton: "send us an email",
+  },
+
+  // ── Sign-in and sign-up ──
+  auth: {
+    accountCreatedTitle: "Account created",
+    accountCreated: "Your account has been created. Access is granted by your clinic's administrator or the AgendixPro team.",
+    accountCreatedConfirmEmail: "Your account has been created. Confirm it from the email we sent you. Access is granted by your clinic's administrator or the AgendixPro team.",
+    errors: {
+      invalidCredentials: "Invalid credentials. Check your email and password.",
+      emailNotConfirmed: "Email not confirmed. Please check your inbox.",
+      alreadyRegistered: "This email is already registered. Try signing in.",
+      weakPassword: "This password is weak or easy to guess. Choose a stronger one.",
+      samePassword: "The new password must be different from the current one.",
+      invalidEmail: "This email is not valid. Check it and try again.",
+      signupDisabled: "New account registration is not available right now.",
+      accountDisabled: "Your account is disabled. Contact your clinic's administrator.",
+      sessionExpired: "Your session or link has expired. Request a new one and try again.",
+      rateLimit: "Too many attempts. Wait a few minutes and try again.",
+      network: "We couldn't connect. Check your connection and try again.",
+      loginFailed: "Couldn't sign you in. Please try again.",
+      signupFailed: "Couldn't create the account. Please try again.",
+      recoveryFailed: "Couldn't send the recovery email. Please try again.",
+      passwordUpdateFailed: "Couldn't change the password. Please try again.",
+    },
   },
 
   // ── 404 ──

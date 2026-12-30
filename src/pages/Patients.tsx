@@ -554,7 +554,7 @@ export const Patients = () => {
                                         <CalendarPlus className="h-4 w-4" />
                                       </Button>
                                     </TooltipTrigger>
-                                    <TooltipContent>Crear cita</TooltipContent>
+                                    <TooltipContent>Crear turno</TooltipContent>
                                   </Tooltip>
                                 </RoleGuard>
                                 <RoleGuard allowedRoles={['admin_clinic', 'tenant_owner', 'receptionist']}>
@@ -751,7 +751,7 @@ export const Patients = () => {
                         {patient.nextAppointment && (
                           <div className="flex items-center gap-2 text-accent">
                             <Calendar className="h-4 w-4" />
-                            <span>Próxima cita: {formatDisplayDate(parseLocalDate(patient.nextAppointment))}</span>
+                            <span>Próximo turno: {formatDisplayDate(parseLocalDate(patient.nextAppointment))}</span>
                           </div>
                         )}
                       </div>
@@ -833,7 +833,7 @@ export const Patients = () => {
                   <p className="text-2xl font-bold text-accent">
                     {dbPatients.filter(p => p.nextAppointment).length}
                   </p>
-                  <p className="text-sm text-muted-foreground">Con Citas</p>
+                  <p className="text-sm text-muted-foreground">Con Turnos</p>
                 </CardContent>
               </Card>
               <Card>

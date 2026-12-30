@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { deletePatientDocument } from '@/utils/patientDocumentStorage';
+import { saveErrorMessage } from '@/utils/saveErrors';
 
 export type PatientDocumentDB = {
   id: string;
@@ -25,6 +27,7 @@ export type PatientDocument = {
 export function usePatientDocuments(patientId: string | undefined, clinicId: string | undefined) {
   const [documents, setDocuments] = useState<PatientDocument[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const { toast } = useToast();
 
   const fetchDocuments = useCallback(async () => {
@@ -36,6 +39,7 @@ export function usePatientDocuments(patientId: string | undefined, clinicId: str
 
     try {
       setLoading(true);
+      setLoadError(false);
       const { data, error } = await supabase
         .from('patient_documents')
         .select('*')
@@ -58,6 +62,8 @@ export function usePatientDocuments(patientId: string | undefined, clinicId: str
       setDocuments(mappedDocs);
     } catch (error: any) {
       console.error('Error fetching patient documents:', error);
+      setDocuments([]);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -69,23 +75,7 @@ export function usePatientDocuments(patientId: string | undefined, clinicId: str
 
   const deleteDocument = async (documentId: string, filePath: string) => {
     try {
-      // Delete from storage
-      const { error: storageError } = await supabase.storage
-        .from('patient-documents')
-        .remove([filePath]);
-
-      if (storageError) {
-        console.error('Error deleting from storage:', storageError);
-        // Continue with DB deletion even if storage fails
-      }
-
-      // Delete from database
-      const { error: dbError } = await supabase
-        .from('patient_documents')
-        .delete()
-        .eq('id', documentId);
-
-      if (dbError) throw dbError;
+      await deletePatientDocument(documentId, filePath);
 
       // Update local state
       setDocuments(prev => prev.filter(d => d.id !== documentId));
@@ -100,7 +90,7 @@ export function usePatientDocuments(patientId: string | undefined, clinicId: str
       console.error('Error deleting document:', error);
       toast({
         title: 'Error al eliminar',
-        description: error.message || 'No se pudo eliminar el documento.',
+        description: saveErrorMessage(error, 'No se pudo eliminar el documento. Inténtalo de nuevo.'),
         variant: 'destructive',
       });
       return false;
@@ -124,6 +114,7 @@ export function usePatientDocuments(patientId: string | undefined, clinicId: str
   return {
     documents,
     loading,
+    loadError,
     refetch: fetchDocuments,
     deleteDocument,
     getSignedUrl,

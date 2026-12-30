@@ -45,6 +45,7 @@ import { AppointmentDetailDialog } from '@/components/dialogs/AppointmentDetailD
 import { MassCreateAppointmentDialog } from '@/components/dialogs/MassCreateAppointmentDialog';
 import { RoleGuard, useHasRole } from '@/components/shared/RoleGuard';
 import { LoadingSkeleton } from '@/components/shared/LoadingSkeleton';
+import { LoadErrorAlert } from '@/components/shared/LoadErrorAlert';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { KinesioCombobox } from '@/components/shared/KinesioCombobox';
 import { TreatmentMultiSelect } from '@/components/shared/TreatmentMultiSelect';
@@ -268,7 +269,7 @@ export const Calendar = () => {
   );
 
   // Fetch schedule exceptions and holidays for the visible week
-  const { exceptionsMap, isBlocked: isSlotBlocked } = useScheduleExceptions(weekDates[0], weekDates[4]);
+  const { exceptionsMap, isBlocked: isSlotBlocked, loadError: exceptionsLoadError, isLoading: loadingExceptions, refetch: refetchExceptions } = useScheduleExceptions(weekDates[0], weekDates[4]);
   
   // Nota: el refetch por evento 'appointmentUpdated' fue removido para evitar
   // duplicar las recargas; la suscripción realtime de useAppointmentsForClinic
@@ -658,7 +659,7 @@ export const Calendar = () => {
 
       // Sub-slot vacío (crear)
       if (isPast && (state.userRole === 'receptionist' || state.userRole === 'health_pro')) {
-        setAgendaBanner({ type: 'error', text: 'No se pueden elegir citas de días anteriores' });
+        setAgendaBanner({ type: 'error', text: 'No se pueden elegir turnos de días anteriores' });
         return; // No seleccionar ni abrir modales de creación
       }
       
@@ -1185,6 +1186,15 @@ export const Calendar = () => {
           Gestiona turnos y horarios de kinesiología
         </p>
       </div>
+
+      {exceptionsLoadError && (
+        <LoadErrorAlert
+          title="No se pudieron cargar las excepciones y los feriados de esta semana"
+          description="Es posible que haya días cerrados o bloqueos que la agenda no está mostrando."
+          onRetry={refetchExceptions}
+          retrying={loadingExceptions}
+        />
+      )}
 
       {/* Pending clinical notes banners */}
       <div className="space-y-2">

@@ -437,7 +437,7 @@ export const NewExceptionDialog = ({ open, onOpenChange, editingException }: New
               <Alert variant="default" className="border-amber-300 bg-amber-50">
                 <AlertTriangle className="h-4 w-4 text-amber-600" />
                 <AlertDescription className="text-amber-800">
-                  Hay <strong>{affectedCount}</strong> cita(s) programada(s) {rangeDayCount && rangeDayCount > 1 ? 'en este rango de fechas' : 'para esta fecha'}.
+                  Hay <strong>{affectedCount}</strong> turno(s) programado(s) {rangeDayCount && rangeDayCount > 1 ? 'en este rango de fechas' : 'para esta fecha'}.
                   No se cancelarán automáticamente.
                 </AlertDescription>
               </Alert>

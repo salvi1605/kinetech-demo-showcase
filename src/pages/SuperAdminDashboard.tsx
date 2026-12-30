@@ -21,6 +21,8 @@ import { useApp } from '@/contexts/AppContext';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
 import { setSelectedRole } from '@/lib/selectedRoleStorage';
+import { invokeUserFunction } from '@/utils/userManagementFunctions';
+import { saveErrorMessage } from '@/utils/saveErrors';
 import { CreateClinicDialog } from '@/components/clinics/CreateClinicDialog';
 import { format, subDays, differenceInDays } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -241,7 +243,7 @@ export default function SuperAdminDashboard() {
   };
 
   const formatActivityDetail = (entityType: string, action: string): string => {
-    const entityMap: Record<string, string> = { appointment: 'Cita', patient: 'Paciente', user: 'Usuario', clinic: 'Clínica' };
+    const entityMap: Record<string, string> = { appointment: 'Turno', patient: 'Paciente', user: 'Usuario', clinic: 'Clínica' };
     const actionMap: Record<string, string> = { create: 'creado/a', update: 'actualizado/a', delete: 'eliminado/a', cancel: 'cancelado/a', reschedule: 'reprogramado/a' };
     return `${entityMap[entityType] || entityType} ${actionMap[action] || action}`;
   };
@@ -280,20 +282,13 @@ export default function SuperAdminDashboard() {
 
     setIsCreatingUser(true);
     try {
-      const { data: session } = await supabase.auth.getSession();
-      const res = await supabase.functions.invoke('create-user', {
-        body: {
-          email: newUser.email,
-          password: newUser.password,
-          fullName: newUser.fullName,
-          roleId: newUser.roleId,
-          clinicId: newUser.roleId === 'super_admin' ? null : newUser.clinicId,
-        },
-      });
-
-      if (res.error || res.data?.error) {
-        throw new Error(res.data?.error || res.error?.message || 'Error desconocido');
-      }
+      await invokeUserFunction('create-user', {
+        email: newUser.email,
+        password: newUser.password,
+        fullName: newUser.fullName,
+        roleId: newUser.roleId,
+        clinicId: newUser.roleId === 'super_admin' ? null : newUser.clinicId,
+      }, 'No se pudo crear el usuario. Inténtalo de nuevo.');
 
       toast({ title: 'Usuario creado', description: `${newUser.fullName} (${newUser.email})` });
       setCreateUserOpen(false);
@@ -301,7 +296,7 @@ export default function SuperAdminDashboard() {
       loadSuperAdmins();
       loadDashboardData();
     } catch (err: any) {
-      toast({ title: 'Error al crear usuario', description: err.message, variant: 'destructive' });
+      toast({ title: 'Error al crear usuario', description: saveErrorMessage(err, 'No se pudo crear el usuario. Inténtalo de nuevo.'), variant: 'destructive' });
     } finally {
       setIsCreatingUser(false);
     }
@@ -319,7 +314,7 @@ export default function SuperAdminDashboard() {
       toast({ title: 'Rol revocado', description: `Se revocó super_admin de ${name}` });
       loadSuperAdmins();
     } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+      toast({ title: 'Error', description: saveErrorMessage(err, 'No se pudo revocar el rol. Inténtalo de nuevo.'), variant: 'destructive' });
     } finally {
       setIsRevokingId(null);
     }
@@ -346,7 +341,7 @@ export default function SuperAdminDashboard() {
       setPromoteUserId('');
       loadSuperAdmins();
     } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+      toast({ title: 'Error', description: saveErrorMessage(err, 'No se pudo promover al usuario. Inténtalo de nuevo.'), variant: 'destructive' });
     } finally {
       setIsPromoting(false);
     }
@@ -528,9 +523,9 @@ export default function SuperAdminDashboard() {
             <KpiCard icon={Building2} label="Clínicas" value={globalStats.totalClinics} sub={`${globalStats.activeClinics} activas`} />
             <KpiCard icon={Users} label="Usuarios" value={globalStats.totalUsers} />
             <KpiCard icon={UserCheck} label="Pacientes" value={globalStats.totalPatients} />
-            <KpiCard icon={CalendarDays} label="Citas hoy" value={globalStats.totalAppointmentsToday} />
+            <KpiCard icon={CalendarDays} label="Turnos hoy" value={globalStats.totalAppointmentsToday} />
             <KpiCard icon={TrendingUp} label="Asistencia" value={`${globalStats.globalOccupancy}%`} variant="success" />
-            <KpiCard icon={AlertTriangle} label="No-show" value={`${globalStats.globalNoShowRate}%`} variant={globalStats.globalNoShowRate > 15 ? 'destructive' : 'warning'} />
+            <KpiCard icon={AlertTriangle} label="No Asistió" value={`${globalStats.globalNoShowRate}%`} variant={globalStats.globalNoShowRate > 15 ? 'destructive' : 'warning'} />
           </div>
         )}
 
@@ -569,7 +564,7 @@ export default function SuperAdminDashboard() {
                       </div>
                       <div>
                         <p className="text-lg font-bold text-foreground">{clinic.totalAppointments}</p>
-                        <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Citas ({dateRange.preset === '7d' ? '7d' : dateRange.preset === '30d' ? '30d' : dateRange.preset === '90d' ? '90d' : `${differenceInDays(dateRange.to, dateRange.from) + 1}d`})</p>
+                        <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Turnos ({dateRange.preset === '7d' ? '7d' : dateRange.preset === '30d' ? '30d' : dateRange.preset === '90d' ? '90d' : `${differenceInDays(dateRange.to, dateRange.from) + 1}d`})</p>
                       </div>
                     </div>
                     <div className="space-y-1.5">

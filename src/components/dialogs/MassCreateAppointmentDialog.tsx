@@ -136,7 +136,7 @@ export const MassCreateAppointmentDialog = ({ open, onOpenChange, selectedSlotKe
     if (!patientId) {
       toast({
         title: "Datos incompletos",
-        description: "Falta la información del paciente para poder agendar las citas",
+        description: "Falta la información del paciente para poder agendar los turnos",
         variant: "destructive",
       });
       return;
@@ -225,8 +225,8 @@ export const MassCreateAppointmentDialog = ({ open, onOpenChange, selectedSlotKe
         
         if (createdCount > 0) {
           toast({
-            title: 'Citas creadas parcialmente',
-            description: `Se crearon ${createdCount} citas. ${failedCount} citas se omitieron por conflictos.`,
+            title: 'Turnos creados parcialmente',
+            description: `Se crearon ${createdCount} turnos. ${failedCount} turnos se omitieron por conflictos.`,
           });
         }
       } else {
@@ -252,8 +252,8 @@ export const MassCreateAppointmentDialog = ({ open, onOpenChange, selectedSlotKe
 
         if (futureItems.length > 0 && roleAllowsEmail && emailRemindersEnabled && patientCanReceiveEmail && createdPatient) {
           toast({
-            title: 'Citas creadas exitosamente',
-            description: `Se crearon ${createdCount} citas para ${formatPatientFullName(createdPatient)}`,
+            title: 'Turnos creados exitosamente',
+            description: `Se crearon ${createdCount} turnos para ${formatPatientFullName(createdPatient)}`,
           });
           setEmailPromptPatient(createdPatient);
           setEmailPromptData(futureItems);
@@ -263,8 +263,8 @@ export const MassCreateAppointmentDialog = ({ open, onOpenChange, selectedSlotKe
           setShowEmailPrompt(true);
         } else {
           toast({
-            title: 'Citas creadas exitosamente',
-            description: `Se crearon ${createdCount} citas para ${createdPatient?.name}`,
+            title: 'Turnos creados exitosamente',
+            description: `Se crearon ${createdCount} turnos para ${createdPatient?.name}`,
           });
           onOpenChange(false);
           resetForm();
@@ -274,10 +274,10 @@ export const MassCreateAppointmentDialog = ({ open, onOpenChange, selectedSlotKe
       console.error('Error creating appointments:', error);
       const isUniqueViolation = error?.code === '23505' || error?.message?.includes('uq_appointments_active_slot') || error?.message?.includes('duplicate key');
       toast({
-        title: isUniqueViolation ? 'Horario ya reservado' : 'Error al crear citas',
+        title: isUniqueViolation ? 'Horario ya reservado' : 'Error al crear turnos',
         description: isUniqueViolation
           ? 'Uno o más horarios ya fueron reservados por otro usuario. Actualiza la agenda e intenta nuevamente.'
-          : (error.message || 'No se pudieron crear las citas'),
+          : (error.message || 'No se pudieron crear los turnos'),
         variant: 'destructive',
       });
     } finally {
@@ -335,7 +335,7 @@ export const MassCreateAppointmentDialog = ({ open, onOpenChange, selectedSlotKe
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <div className="flex items-center justify-between">
-              <DialogTitle>Nueva cita masiva</DialogTitle>
+              <DialogTitle>Nuevo turno masivo</DialogTitle>
               <Button 
                 size="sm" 
                 onClick={handleCopySelected} 
@@ -518,7 +518,7 @@ export const MassCreateAppointmentDialog = ({ open, onOpenChange, selectedSlotKe
               <Label htmlFor="notes">Notas (opcional)</Label>
               <Textarea
                 id="notes"
-                placeholder="Notas adicionales para todas las citas..."
+                placeholder="Notas adicionales para todos los turnos..."
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 className="min-h-[80px]"
@@ -575,9 +575,9 @@ export const MassCreateAppointmentDialog = ({ open, onOpenChange, selectedSlotKe
       <AlertDialog open={showEmailPrompt} onOpenChange={setShowEmailPrompt}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Citas creadas</AlertDialogTitle>
+            <AlertDialogTitle>Turnos creados</AlertDialogTitle>
             <AlertDialogDescription>
-              Se crearon {emailPromptCount} citas para {emailPromptPatient ? formatPatientFullName(emailPromptPatient) : 'el paciente'}. ¿Quieres enviar las citas futuras por email?
+              Se crearon {emailPromptCount} turnos para {emailPromptPatient ? formatPatientFullName(emailPromptPatient) : 'el paciente'}. ¿Quieres enviar los turnos futuros por email?
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

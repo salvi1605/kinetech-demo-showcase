@@ -15,7 +15,6 @@ import { supabase } from '@/integrations/supabase/client';
 import { parsePatientDbError } from '@/utils/patientDbErrors';
 
 type ObraSocial = '' | 'osde' | 'luis_pasteur' | 'particular';
-type ReminderPref = '24h' | 'none';
 
 interface PatientFormData {
   identificacion: {
@@ -41,7 +40,6 @@ interface PatientFormData {
     sesionesAutorizadas?: number;
     copago?: number;
     contactAuth: { whatsapp: boolean; email: boolean };
-    reminderPref: ReminderPref;
   };
 }
 
@@ -93,7 +91,6 @@ export const NewPatientDialogV2 = ({ open, onOpenChange, onSuccess }: NewPatient
       sesionesAutorizadas: undefined,
       copago: undefined,
       contactAuth: { whatsapp: false, email: false },
-      reminderPref: 'none',
     },
   });
 
@@ -244,7 +241,6 @@ export const NewPatientDialogV2 = ({ open, onOpenChange, onSuccess }: NewPatient
           copago: form.seguro.copago || 0,
           contact_auth_whatsapp: form.seguro.contactAuth.whatsapp,
           contact_auth_email: form.seguro.contactAuth.email,
-          reminder_preference: form.seguro.reminderPref || 'none',
         })
         .select()
         .single();
@@ -286,7 +282,6 @@ export const NewPatientDialogV2 = ({ open, onOpenChange, onSuccess }: NewPatient
           sesionesAutorizadas: undefined,
           copago: undefined,
           contactAuth: { whatsapp: false, email: false },
-          reminderPref: 'none',
         },
       });
       setErrors({});
@@ -404,7 +399,7 @@ export const NewPatientDialogV2 = ({ open, onOpenChange, onSuccess }: NewPatient
               </div>
 
               <div>
-                <Label htmlFor="email">E-mail</Label>
+                <Label htmlFor="email">Email</Label>
                 <Input
                   id="email"
                   type="email"
@@ -545,27 +540,12 @@ export const NewPatientDialogV2 = ({ open, onOpenChange, onSuccess }: NewPatient
                     }
                   />
                   <label htmlFor="emailAuth" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                    E-mail
+                    Email
                   </label>
                 </div>
               </div>
             </div>
 
-            <div>
-              <Label htmlFor="reminderPref">Recordatorio</Label>
-              <Select
-                value={form.seguro.reminderPref}
-                onValueChange={(value) => setForm(f => ({ ...f, seguro: { ...f.seguro, reminderPref: value as ReminderPref } }))}
-              >
-                <SelectTrigger id="reminderPref">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="24h">24 horas antes</SelectItem>
-                  <SelectItem value="none">Sin recordatorio</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
           </div>
         );
 

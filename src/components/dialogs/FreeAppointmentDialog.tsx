@@ -186,7 +186,7 @@ export const FreeAppointmentDialog = ({ open, onOpenChange, appointment }: FreeA
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Trash2 className="h-5 w-5 text-red-600" />
-            Liberar Cita
+            Liberar Turno
           </DialogTitle>
         </DialogHeader>
 

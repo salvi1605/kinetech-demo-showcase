@@ -23,7 +23,7 @@ export default function OperationalReport({ dateFrom, dateTo, practitionerId, gr
   const handleExportCSV = () => {
     if (!data) return;
     exportToCSV('reporte-operativo',
-      ['Período', 'Capacidad', 'Total agendados', 'Completados', 'No-shows', 'No-shows con cargo', 'No-shows sin cargo', 'Programados (futuros)', 'Programados pendientes', '% Ocupación', '% Completados'],
+      ['Período', 'Capacidad', 'Total de turnos', 'Asistió', 'No Asistió', 'No Asistió con cargo', 'No Asistió sin cargo', 'Reservados (futuros)', 'Reservados pendientes', '% Ocupación', '% Asistió'],
       data.periods.map(p => [p.label, p.capacity, p.booked, p.completed, p.noShows, p.noShowsCharged, p.noShowsUncharged, p.scheduledFuture, p.scheduledPending, p.occupancyPct, p.completionPct])
     );
   };
@@ -41,13 +41,13 @@ export default function OperationalReport({ dateFrom, dateTo, practitionerId, gr
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
         <KPICard label="Capacidad Total" value={data.totals.capacity} />
-        <KPICard label="Total agendados" value={data.totals.booked} accent />
-        <KPICard label="Completados" value={data.totals.completed} success />
-        <KPICard label="No-shows" value={data.totals.noShows} warn />
-        <KPICard label="No-shows con cargo" value={data.totals.noShowsCharged} />
-        <KPICard label="No-shows sin cargo" value={data.totals.noShowsUncharged} />
-        <KPICard label="Programados (futuros)" value={data.totals.scheduledFuture} />
-        <KPICard label="Programados pendientes" value={data.totals.scheduledPending} />
+        <KPICard label="Total de turnos" value={data.totals.booked} accent />
+        <KPICard label="Asistió" value={data.totals.completed} success />
+        <KPICard label="No Asistió" value={data.totals.noShows} warn />
+        <KPICard label="No Asistió con cargo" value={data.totals.noShowsCharged} />
+        <KPICard label="No Asistió sin cargo" value={data.totals.noShowsUncharged} />
+        <KPICard label="Reservados (futuros)" value={data.totals.scheduledFuture} />
+        <KPICard label="Reservados pendientes" value={data.totals.scheduledPending} />
       </div>
 
       {/* Trend Chart */}
@@ -61,8 +61,8 @@ export default function OperationalReport({ dateFrom, dateTo, practitionerId, gr
             <Tooltip />
             <Legend />
             <Line type="monotone" dataKey="occupancyPct" name="% Ocupación" stroke="hsl(var(--primary))" strokeWidth={2} />
-            <Line type="monotone" dataKey="noShowPct" name="% No-shows" stroke="hsl(var(--destructive))" strokeWidth={2} />
-            <Line type="monotone" dataKey="completionPct" name="% Completados" stroke="hsl(var(--accent))" strokeWidth={2} />
+            <Line type="monotone" dataKey="noShowPct" name="% No Asistió" stroke="hsl(var(--destructive))" strokeWidth={2} />
+            <Line type="monotone" dataKey="completionPct" name="% Asistió" stroke="hsl(var(--accent))" strokeWidth={2} />
           </LineChart>
         </ResponsiveContainer>
       </div>
@@ -80,13 +80,13 @@ export default function OperationalReport({ dateFrom, dateTo, practitionerId, gr
             <TableRow>
               <TableHead>Período</TableHead>
               <TableHead className="text-right">Capacidad</TableHead>
-               <TableHead className="text-right">Total agendados</TableHead>
-               <TableHead className="text-right">Completados</TableHead>
-               <TableHead className="text-right">No-shows</TableHead>
+               <TableHead className="text-right">Total de turnos</TableHead>
+               <TableHead className="text-right">Asistió</TableHead>
+               <TableHead className="text-right">No Asistió</TableHead>
                <TableHead className="text-right">Con cargo</TableHead>
                <TableHead className="text-right">Sin cargo</TableHead>
-               <TableHead className="text-right">Programados (futuros)</TableHead>
-               <TableHead className="text-right">Programados pendientes</TableHead>
+               <TableHead className="text-right">Reservados (futuros)</TableHead>
+               <TableHead className="text-right">Reservados pendientes</TableHead>
               <TableHead className="text-right">% Ocupación</TableHead>
             </TableRow>
           </TableHeader>

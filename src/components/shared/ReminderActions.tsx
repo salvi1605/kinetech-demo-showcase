@@ -41,7 +41,7 @@ interface Props {
 
 const ACTIONS: { key: ReminderAction; label: string; icon: typeof Bell; waTitle: string }[] = [
   { key: 'reminder', label: 'Enviar recordatorio', icon: Bell, waTitle: 'Recordatorio por WhatsApp' },
-  { key: 'info', label: 'Enviar info de cita', icon: FileText, waTitle: 'Info del turno por WhatsApp' },
+  { key: 'info', label: 'Enviar info del turno', icon: FileText, waTitle: 'Info del turno por WhatsApp' },
   { key: 'upcoming', label: 'Enviar próximos turnos', icon: CalendarDays, waTitle: 'Próximos turnos por WhatsApp' },
 ];
 

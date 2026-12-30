@@ -21,6 +21,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { es } from "@/i18n";
+import { authErrorMessage } from "@/lib/auth/authErrors";
 import { Loader2, Eye, EyeOff, KeyRound } from "lucide-react";
 import { PasswordStrengthIndicator } from "@/components/shared/PasswordStrengthIndicator";
 
@@ -73,7 +75,7 @@ export function ChangePasswordDialog({
       // Get current user email
       const { data: { user } } = await supabase.auth.getUser();
       if (!user?.email) {
-        throw new Error("No se pudo obtener el usuario actual");
+        throw new Error("Auth session missing");
       }
 
       // Verify current password by attempting to sign in
@@ -109,7 +111,7 @@ export function ChangePasswordDialog({
       console.error("Error changing password:", error);
       toast({
         title: "Error",
-        description: error.message || "No se pudo cambiar la contraseña",
+        description: authErrorMessage(error, es.auth.errors, 'passwordUpdateFailed'),
         variant: "destructive",
       });
     } finally {

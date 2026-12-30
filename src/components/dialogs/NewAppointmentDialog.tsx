@@ -165,7 +165,7 @@ export const NewAppointmentDialog = ({ open, onOpenChange, selectedSlot, presele
     if (!data.patientId || !data.practitionerId) {
       toast({
         title: "Error de validación",
-        description: "No se puede crear la cita sin paciente y kinesiólogo",
+        description: "No se puede crear el turno sin paciente y kinesiólogo",
         variant: "destructive"
       });
       return;
@@ -212,7 +212,7 @@ export const NewAppointmentDialog = ({ open, onOpenChange, selectedSlot, presele
         const errorMessages: Record<string, { title: string; description: string }> = {
           BLOCKED: {
             title: "Profesional no disponible",
-            description: `${practitionerName} tiene ${result.error_message || 'BLOQUEO'} en esta fecha. No se puede agendar la cita.`,
+            description: `${practitionerName} tiene ${result.error_message || 'BLOQUEO'} en esta fecha. No se puede agendar el turno.`,
           },
           OUT_OF_HOURS: {
             title: "Fuera de horario",
@@ -574,8 +574,8 @@ export const NewAppointmentDialog = ({ open, onOpenChange, selectedSlot, presele
             <AlertDialogTitle>Información requerida</AlertDialogTitle>
             <AlertDialogDescription>
               {missingFields.length === 1 
-                ? `Falta la información del ${missingFields[0]} para poder agendar la cita.`
-                : 'Falta la información del paciente y del kinesiólogo para poder agendar la cita.'
+                ? `Falta la información del ${missingFields[0]} para poder agendar el turno.`
+                : 'Falta la información del paciente y del kinesiólogo para poder agendar el turno.'
               }
             </AlertDialogDescription>
           </AlertDialogHeader>

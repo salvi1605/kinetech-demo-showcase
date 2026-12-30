@@ -381,7 +381,7 @@ export const EditProfessionalDialog = ({ professional, onClose }: EditProfession
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="email">E-mail</Label>
+                  <Label htmlFor="email">Email</Label>
                   <Input id="email" type="email" {...register('email')} />
                   {errors.email && (
                     <p className="text-sm text-destructive">{errors.email.message}</p>

@@ -126,7 +126,7 @@ export function EmailAuditPanel({ clinics }: Props) {
           <div>
             <CardTitle className="text-base">Auditoría de envíos de información de turno</CardTitle>
             <CardDescription className="text-xs">
-              Registro de todos los envíos manuales realizados desde el detalle de cita
+              Registro de todos los envíos manuales realizados desde el detalle del turno
             </CardDescription>
           </div>
         </div>

@@ -12,6 +12,8 @@ import { useApp } from '@/contexts/AppContext';
 import { toast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { normalizeEmail } from '@/lib/auth/ensurePublicUser';
+import { authErrorMessage } from '@/lib/auth/authErrors';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { z } from 'zod';
 
 const loginSchema = z.object({
@@ -47,6 +49,7 @@ export const Login = () => {
   const [resetLoading, setResetLoading] = useState(false);
   
   const { state } = useApp();
+  const { t } = useLanguage();
   const navigate = useNavigate();
 
   // Redirect if already authenticated
@@ -80,18 +83,9 @@ export const Login = () => {
       });
 
       if (error) {
-        let errorMessage = 'Error al iniciar sesión';
-        if (error.message.includes('Invalid login credentials')) {
-          errorMessage = 'Credenciales inválidas. Verifica tu email y contraseña.';
-        } else if (error.message.includes('Email not confirmed')) {
-          errorMessage = 'Email no confirmado. Por favor verifica tu correo.';
-        } else {
-          errorMessage = error.message;
-        }
-
         toast({
           title: "Error",
-          description: errorMessage,
+          description: authErrorMessage(error, t.auth.errors, 'loginFailed'),
           variant: "destructive",
         });
         return;
@@ -107,7 +101,7 @@ export const Login = () => {
       console.error('Login error:', error);
       toast({
         title: "Error",
-        description: "Ocurrió un error inesperado. Intenta nuevamente.",
+        description: authErrorMessage(error, t.auth.errors, 'loginFailed'),
         variant: "destructive",
       });
     } finally {
@@ -154,33 +148,31 @@ export const Login = () => {
       });
 
       if (error) {
-        let errorMessage = 'Error al crear cuenta';
-        if (error.message.includes('User already registered')) {
-          errorMessage = 'Este email ya está registrado. Intenta iniciar sesión.';
-        } else {
-          errorMessage = error.message;
-        }
-
         toast({
           title: "Error",
-          description: errorMessage,
+          description: authErrorMessage(error, t.auth.errors, 'signupFailed'),
           variant: "destructive",
         });
         return;
       }
 
+      // Con un email ya registrado el servidor no da error: devuelve un usuario sin identidades
+      if (data.user && data.user.identities?.length === 0) {
+        toast({ title: "Error", description: t.auth.errors.alreadyRegistered, variant: "destructive" });
+        return;
+      }
+
       if (data.user) {
         toast({
-          title: "Cuenta creada",
-          description: "Bienvenido. Configura tu primera clínica para comenzar.",
+          title: t.auth.accountCreatedTitle,
+          description: data.session ? t.auth.accountCreated : t.auth.accountCreatedConfirmEmail,
         });
-        // Auth listener will handle the redirect to /create-clinic
       }
     } catch (error) {
       console.error('Signup error:', error);
       toast({
         title: "Error",
-        description: "Ocurrió un error inesperado. Intenta nuevamente.",
+        description: authErrorMessage(error, t.auth.errors, 'signupFailed'),
         variant: "destructive",
       });
     } finally {
@@ -206,7 +198,7 @@ export const Login = () => {
     if (error) {
       toast({ 
         title: "Error", 
-        description: error.message, 
+        description: authErrorMessage(error, t.auth.errors, 'recoveryFailed'), 
         variant: "destructive" 
       });
     } else {

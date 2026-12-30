@@ -22,7 +22,7 @@ export default function ComplianceReport({ dateFrom, dateTo }: Props) {
   const handleExportCSV = () => {
     if (!data) return;
     exportToCSV('reporte-cumplimiento',
-      ['Profesional', 'Citas Completadas', 'Evoluciones Completadas', '% Cumplimiento'],
+      ['Profesional', 'Turnos (Asistió)', 'Evoluciones Completadas', '% Cumplimiento'],
       data.map(p => [p.name, p.completedAppts, p.completedNotes, p.compliancePct])
     );
   };
@@ -71,7 +71,7 @@ export default function ComplianceReport({ dateFrom, dateTo }: Props) {
           <TableHeader>
             <TableRow>
               <TableHead>Profesional</TableHead>
-              <TableHead className="text-right">Citas Completadas</TableHead>
+              <TableHead className="text-right">Turnos (Asistió)</TableHead>
               <TableHead className="text-right">Evoluciones</TableHead>
               <TableHead className="text-right">Cumplimiento</TableHead>
             </TableRow>

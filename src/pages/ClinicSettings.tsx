@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 import { Building2, Plus, Loader2, Download } from 'lucide-react';
 import { EditClinicForm } from '@/components/clinics/EditClinicForm';
 import { CreateClinicDialog } from '@/components/clinics/CreateClinicDialog';
-import { RoleGuard } from '@/components/shared/RoleGuard';
+import { RoleGuard, useHasRole } from '@/components/shared/RoleGuard';
 import { AutoEmailRemindersCard } from '@/components/clinics/AutoEmailRemindersCard';
 import { AutoReminderLogCard } from '@/components/clinics/AutoReminderLogCard';
 import { AUTO_REMINDER_ADMIN_ROLES } from '@/utils/autoReminderSettings';
@@ -42,6 +42,8 @@ interface ClinicSettings {
 export default function ClinicSettings() {
   const { state, dispatch } = useApp();
   const navigate = useNavigate();
+  // Solo un super_admin puede crear clínicas; la base rechaza a cualquier otro rol
+  const canCreateClinics = useHasRole([]);
   const [clinics, setClinics] = useState<Clinic[]>([]);
   const [selectedClinicId, setSelectedClinicId] = useState<string>('');
   const [selectedClinic, setSelectedClinic] = useState<Clinic | null>(null);
@@ -210,21 +212,27 @@ export default function ClinicSettings() {
               <Building2 className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
               <h3 className="text-lg font-medium mb-2">No tienes clínicas asignadas</h3>
               <p className="text-muted-foreground mb-4">
-                Crea tu primera clínica para comenzar
+                {canCreateClinics
+                  ? 'Crea la primera clínica para comenzar'
+                  : 'El acceso lo habilita el administrador de tu clínica o el equipo de AgendixPro.'}
               </p>
-              <Button onClick={() => setCreateDialogOpen(true)}>
-                <Plus className="h-4 w-4 mr-2" />
-                Crear Primera Clínica
-              </Button>
+              {canCreateClinics && (
+                <Button onClick={() => setCreateDialogOpen(true)}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Crear Primera Clínica
+                </Button>
+              )}
             </div>
           </CardContent>
         </Card>
 
-        <CreateClinicDialog
-          open={createDialogOpen}
-          onOpenChange={setCreateDialogOpen}
-          onSuccess={handleClinicCreated}
-        />
+        {canCreateClinics && (
+          <CreateClinicDialog
+            open={createDialogOpen}
+            onOpenChange={setCreateDialogOpen}
+            onSuccess={handleClinicCreated}
+          />
+        )}
       </div>
     );
   }
@@ -242,10 +250,12 @@ export default function ClinicSettings() {
           </p>
         </div>
 
-        <Button onClick={() => setCreateDialogOpen(true)}>
-          <Plus className="h-4 w-4 mr-2" />
-          Nueva Clínica
-        </Button>
+        {canCreateClinics && (
+          <Button onClick={() => setCreateDialogOpen(true)}>
+            <Plus className="h-4 w-4 mr-2" />
+            Nueva Clínica
+          </Button>
+        )}
       </div>
 
       <div className="grid gap-6">
@@ -350,11 +360,13 @@ export default function ClinicSettings() {
         )}
       </div>
 
-      <CreateClinicDialog
-        open={createDialogOpen}
-        onOpenChange={setCreateDialogOpen}
-        onSuccess={handleClinicCreated}
-      />
+      {canCreateClinics && (
+        <CreateClinicDialog
+          open={createDialogOpen}
+          onOpenChange={setCreateDialogOpen}
+          onSuccess={handleClinicCreated}
+        />
+      )}
     </div>
   );
 }

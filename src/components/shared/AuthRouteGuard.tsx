@@ -57,38 +57,13 @@ export const AuthRouteGuard = ({ children, requireClinic = true }: AuthRouteGuar
     return <>{children}</>;
   }
 
-  // If requireClinic is false, handle special routing
   if (!requireClinic) {
-    if (location.pathname === '/create-clinic' && !state.canCreateClinic && !state.currentClinicId) {
-      return <Navigate to="/no-access" replace />;
-    }
     return <>{children}</>;
   }
 
-  // Check if user needs to create a clinic or select one
+  // Has clinic access somewhere, needs to select one
   if (!state.currentClinicId) {
-    // No clinic selected - determine where to go
-    if (state.canCreateClinic) {
-      // User can create clinic (no roles) - blocked now, redirect to no-access
-      if (location.pathname !== '/no-access') {
-        return <Navigate to="/no-access" replace />;
-      }
-    } else {
-      // Has clinic access somewhere, needs to select
-      if (location.pathname !== '/select-clinic' && location.pathname !== '/create-clinic') {
-        return <Navigate to="/select-clinic" replace />;
-      }
-    }
-    
-    // Show loading while redirecting
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <div className="text-center">
-          <Skeleton className="h-8 w-48 mx-auto mb-4" />
-          <p className="text-muted-foreground">Cargando configuración...</p>
-        </div>
-      </div>
-    );
+    return <Navigate to="/select-clinic" replace />;
   }
 
   // Render protected content

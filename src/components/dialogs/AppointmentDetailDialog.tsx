@@ -401,7 +401,7 @@ ${format(new Date(), 'dd/MM/yyyy HH:mm')}
           OUT_OF_HOURS: { title: "Fuera de horario", description: `${practitionerName}: ${result.error_message}` },
           EXCLUSIVE_CONFLICT: { title: "Conflicto de disponibilidad", description: result.error_message || 'Conflicto de tratamiento exclusivo' },
           SLOT_FULL: { title: "Bloque completo", description: result.error_message || 'No hay sub-slots disponibles' },
-          NOT_FOUND: { title: "Error", description: "Cita no encontrada" },
+          NOT_FOUND: { title: "Error", description: "Turno no encontrado" },
           TREATMENT_NOT_ALLOWED: { title: "Tratamiento no permitido", description: result.error_message || "El profesional no tiene asignado este tratamiento." },
         };
 
@@ -712,7 +712,7 @@ ${format(new Date(), 'dd/MM/yyyy HH:mm')}
               <div className="flex items-center justify-between">
                 <Label className="flex items-center gap-2 text-base font-medium">
                   <Calendar className="h-4 w-4" />
-                  Citas del Paciente
+                  Turnos del Paciente
                 </Label>
                 <div className="flex items-center gap-2 flex-wrap">
                 <Button 
@@ -823,7 +823,7 @@ ${format(new Date(), 'dd/MM/yyyy HH:mm')}
                 {/* Sin citas */}
                 {futuras.length === 0 && pasadas.length === 0 && (
                   <p className="text-sm text-muted-foreground text-center py-4">
-                    No hay otras citas para este paciente
+                    No hay otros turnos para este paciente
                   </p>
                 )}
               </div>
@@ -921,7 +921,7 @@ ${format(new Date(), 'dd/MM/yyyy HH:mm')}
                   className="flex items-center gap-2 text-red-600 border-red-200 hover:bg-red-600 hover:text-white"
                 >
                   <Trash2 className="h-4 w-4" />
-                  Liberar Cita
+                  Liberar Turno
                 </Button>
               </RoleGuard>
             </div>
@@ -968,7 +968,7 @@ ${format(new Date(), 'dd/MM/yyyy HH:mm')}
                     </FormControl>
                     <FormMessage />
                     {state.userRole !== 'admin_clinic' && state.userRole !== 'tenant_owner' && isPast && (
-                      <p className="text-sm text-red-600 mt-2">No se puede cambiar el estado de citas de días anteriores</p>
+                      <p className="text-sm text-red-600 mt-2">No se puede cambiar el estado de turnos de días anteriores</p>
                     )}
                   </FormItem>
                 )}

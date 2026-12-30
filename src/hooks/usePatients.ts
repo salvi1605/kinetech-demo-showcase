@@ -58,7 +58,6 @@ export const usePatients = (clinicId?: string) => {
             email: p.contact_auth_email || false,
           },
           contactAuthEmailAt: p.contact_auth_email_at ?? null,
-          reminderPref: p.reminder_preference || 'none',
         },
         emailInvalid: p.email_invalid === true,
       }));

@@ -3,6 +3,8 @@ import { useState, useEffect } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
+import { invokeUserFunction } from '@/utils/userManagementFunctions';
+import { SaveError, saveErrorMessage } from '@/utils/saveErrors';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -28,6 +30,8 @@ const createUserSchema = z.object({
   roleId: z.string().min(1, 'Debe seleccionar un rol'),
   clinicId: z.string().min(1, 'Debe seleccionar una clínica'),
 });
+
+const CREATE_USER_ERROR = 'No se pudo crear el usuario. Inténtalo de nuevo.';
 
 type CreateUserFormData = z.infer<typeof createUserSchema>;
 
@@ -191,27 +195,16 @@ export default function UserManagement() {
       const { data: { session } } = await supabase.auth.getSession();
       
       if (!session) {
-        throw new Error('No hay sesión activa');
+        throw new SaveError('Tu sesión venció. Vuelve a iniciar sesión e inténtalo de nuevo.');
       }
 
-      // Call edge function to create user
-      const { data: functionData, error: functionError } = await supabase.functions.invoke('create-user', {
-        body: {
-          email: data.email,
-          password: data.password,
-          fullName: data.fullName,
-          roleId: data.roleId,
-          clinicId: data.clinicId,
-        },
-      });
-
-      if (functionError) {
-        throw new Error(functionError.message);
-      }
-
-      if (functionData.error) {
-        throw new Error(functionData.error);
-      }
+      await invokeUserFunction('create-user', {
+        email: data.email,
+        password: data.password,
+        fullName: data.fullName,
+        roleId: data.roleId,
+        clinicId: data.clinicId,
+      }, CREATE_USER_ERROR);
 
       toast.success('Usuario creado exitosamente');
       form.reset();
@@ -219,7 +212,7 @@ export default function UserManagement() {
       await loadData();
     } catch (error: any) {
       console.error('Error creating user:', error);
-      toast.error(error.message || 'Error al crear usuario');
+      toast.error(saveErrorMessage(error, CREATE_USER_ERROR));
     } finally {
       setIsCreating(false);
     }
@@ -301,7 +294,7 @@ export default function UserManagement() {
       toast.success(newStatus ? 'Usuario activado' : 'Usuario desactivado');
       await loadData();
     } catch (error: any) {
-      toast.error(error.message || 'Error al cambiar estado del usuario');
+      toast.error(saveErrorMessage(error, 'No se pudo cambiar el estado del usuario. Inténtalo de nuevo.'));
     }
   };
 

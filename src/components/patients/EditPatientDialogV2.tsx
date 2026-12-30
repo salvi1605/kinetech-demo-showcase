@@ -21,7 +21,6 @@ import {
   PatientForm, 
   Lateralidad, 
   ObraSocial,
-  ReminderPref, 
   normalizePatientForm, 
   toFormFromPatient, 
   toPatientFromForm 
@@ -74,7 +73,6 @@ export const EditPatientDialogV2 = ({ open, onOpenChange, patient, onSuccess }: 
       sesionesAutorizadas: undefined,
       copago: undefined,
       contactAuth: { whatsapp: false, email: false },
-      reminderPref: 'none',
     },
   });
 
@@ -362,7 +360,6 @@ export const EditPatientDialogV2 = ({ open, onOpenChange, patient, onSuccess }: 
           copago: normalizedForm.seguro.copago || 0,
           contact_auth_whatsapp: normalizedForm.seguro.contactAuth.whatsapp,
           contact_auth_email: normalizedForm.seguro.contactAuth.email,
-          reminder_preference: normalizedForm.seguro.reminderPref || 'none',
           updated_at: new Date().toISOString(),
         })
         .eq('id', patient.id);
@@ -498,7 +495,7 @@ export const EditPatientDialogV2 = ({ open, onOpenChange, patient, onSuccess }: 
               </div>
 
               <div>
-                <Label htmlFor="email">E-mail</Label>
+                <Label htmlFor="email">Email</Label>
                 <Input
                   id="email"
                   type="email"
@@ -640,7 +637,7 @@ export const EditPatientDialogV2 = ({ open, onOpenChange, patient, onSuccess }: 
                     }
                   />
                   <label htmlFor="emailAuth" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                    E-mail
+                    Email
                   </label>
                 </div>
                 <EmailConsentStatus
@@ -651,21 +648,6 @@ export const EditPatientDialogV2 = ({ open, onOpenChange, patient, onSuccess }: 
               </div>
             </div>
 
-            <div>
-              <Label htmlFor="reminderPref">Recordatorio</Label>
-              <Select
-                value={form.seguro.reminderPref}
-                onValueChange={(value) => setForm(f => ({ ...f, seguro: { ...f.seguro, reminderPref: value as ReminderPref } }))}
-              >
-                <SelectTrigger id="reminderPref">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="24h">24 horas antes</SelectItem>
-                  <SelectItem value="none">Sin recordatorio</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
           </div>
         );
 

@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { assertRowsSaved } from '@/utils/saveErrors';
 
 /**
  * Edición y borrado de un feriado.
@@ -10,12 +11,6 @@ import { supabase } from '@/integrations/supabase/client';
  */
 export const NO_PERMISSION_OVER_HOLIDAY = 'No tienes permiso para modificar este feriado';
 
-const assertChanged = (rows: unknown[] | null) => {
-  if (!rows || rows.length === 0) {
-    throw new Error(NO_PERMISSION_OVER_HOLIDAY);
-  }
-};
-
 /** Cambia el nombre y la fecha de un feriado. */
 export async function updateHoliday(id: string, changes: { name: string; date: string }): Promise<void> {
   const { data, error } = await supabase
@@ -24,7 +19,7 @@ export async function updateHoliday(id: string, changes: { name: string; date: s
     .eq('id', id)
     .select('id');
   if (error) throw error;
-  assertChanged(data);
+  assertRowsSaved(data, NO_PERMISSION_OVER_HOLIDAY);
 }
 
 /** Borra un feriado. */
@@ -35,5 +30,5 @@ export async function deleteHoliday(id: string): Promise<void> {
     .eq('id', id)
     .select('id');
   if (error) throw error;
-  assertChanged(data);
+  assertRowsSaved(data, NO_PERMISSION_OVER_HOLIDAY);
 }

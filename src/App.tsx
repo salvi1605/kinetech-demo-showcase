@@ -24,7 +24,6 @@ import { Login } from "@/pages/Login";
 import NotFound from "./pages/NotFound";
 
 // Lazy-loaded pages (code-split per route to reduce initial bundle)
-const CreateClinicPage = lazy(() => import("@/pages/CreateClinicPage").then(m => ({ default: m.CreateClinicPage })));
 const SelectClinic = lazy(() => import("@/pages/SelectClinic").then(m => ({ default: m.SelectClinic })));
 const Calendar = lazy(() => import("@/pages/Calendar").then(m => ({ default: m.Calendar })));
 const Patients = lazy(() => import("@/pages/Patients").then(m => ({ default: m.Patients })));
@@ -86,12 +85,6 @@ const App = () => (
                   <Route path="/session-expired" element={<SessionExpired />} />
                   <Route path="/unsubscribe" element={<Unsubscribe />} />
                   {/* Auth Required - No Clinic Setup */}
-                  <Route path="/create-clinic" element={
-                    <AuthRouteGuard requireClinic={false}>
-                      <CreateClinicPage />
-                    </AuthRouteGuard>
-                  } />
-
                   <Route path="/select-clinic" element={
                     <AuthRouteGuard requireClinic={false}>
                       <SelectClinic />

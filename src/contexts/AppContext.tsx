@@ -65,7 +65,6 @@ export interface AppState {
   currentUserId: string;
   currentUserName: string;
   testCurrentDate?: string; // YYYY-MM-DD - For testing purposes only
-  canCreateClinic: boolean; // true si usuario puede crear clínica (sin roles)
   hasRolesPending: boolean; // true si tiene roles pero ninguna clínica accesible
   isSuperAdmin: boolean; // true si el usuario tiene rol super_admin global
   isImpersonatingRole: boolean; // true cuando super_admin eligió operar con otro rol
@@ -174,7 +173,6 @@ export interface Patient {
     contactAuth?: { whatsapp: boolean; email: boolean; };
     /** Fecha en que se registró la autorización de email; null si es anterior y no tiene fecha. Solo lectura. */
     contactAuthEmailAt?: string | null;
-    reminderPref?: string;
   };
   /** Email marcado inválido por rebote permanente. Solo lectura: lo fija y lo limpia la base. */
   emailInvalid?: boolean;
@@ -261,7 +259,6 @@ export type AppAction =
   | { type: 'AUTO_NO_ASISTIO'; payload: string[] }
   | { type: 'SET_TEST_DATE'; payload: string | undefined }
   | { type: 'SET_APPOINTMENTS'; payload: Appointment[] }
-  | { type: 'SET_CAN_CREATE_CLINIC'; payload: boolean }
   | { type: 'SET_HAS_ROLES_PENDING'; payload: boolean }
   | { type: 'SET_IS_SUPER_ADMIN'; payload: boolean };
 
@@ -332,7 +329,6 @@ const initialState: AppState = {
   testCurrentDate: undefined,
   filterPractitionerId: getStoredFilterPractitionerId(),
   filterPatientSearch: getStoredFilterPatientSearch(),
-  canCreateClinic: false,
   hasRolesPending: false,
   isSuperAdmin: false,
   isImpersonatingRole: false,
@@ -443,7 +439,6 @@ export const appReducer = (state: AppState, action: AppAction): AppState => {
         currentUser: undefined,
         currentUserId: '',
         currentUserName: '',
-        canCreateClinic: false,
         hasRolesPending: false,
         isSuperAdmin: false,
         isImpersonatingRole: false,
@@ -671,12 +666,6 @@ export const appReducer = (state: AppState, action: AppAction): AppState => {
         appointmentsBySlotKey: indexes.appointmentsBySlotKey,
       };
     }
-    
-    case 'SET_CAN_CREATE_CLINIC':
-      return {
-        ...state,
-        canCreateClinic: action.payload,
-      };
     
     case 'SET_HAS_ROLES_PENDING':
       return {
@@ -926,15 +915,6 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
         }
 
         if (clinicsResult.clinics.length === 0) {
-          const { data: userRolesData } = await supabase
-            .from('user_roles')
-            .select('role_id')
-            .eq('user_id', clinicsResult.userId);
-
-          // Filter out super_admin for this check (already handled above)
-          const nonSuperRoles = (userRolesData || []).filter(r => r.role_id !== 'super_admin');
-          const hasRoles = nonSuperRoles.length > 0;
-
           const { data: userData } = await supabase
             .from('users')
             .select('id, full_name, email')
@@ -953,14 +933,8 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
               },
             });
 
-            if (hasRoles) {
-              dispatch({ type: 'SET_HAS_ROLES_PENDING', payload: true });
-              dispatch({ type: 'SET_CAN_CREATE_CLINIC', payload: false });
-            } else {
-              // No roles at all and not super_admin → no-access (can't self-create anymore)
-              dispatch({ type: 'SET_HAS_ROLES_PENDING', payload: true });
-              dispatch({ type: 'SET_CAN_CREATE_CLINIC', payload: false });
-            }
+            // Con o sin roles, sin clínica accesible → /no-access hasta que le asignen una
+            dispatch({ type: 'SET_HAS_ROLES_PENDING', payload: true });
           }
 
           dispatch({ type: 'SET_AUTH_LOADING', payload: false });

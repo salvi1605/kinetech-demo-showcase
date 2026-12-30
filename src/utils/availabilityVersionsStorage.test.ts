@@ -210,6 +210,17 @@ describe('copiar horario entre profesionales', () => {
     { weekday: 3, from_time: '14:00:00', to_time: '18:00:00', capacity: 2, slot_minutes: 30 },
   ];
   const has = (op: Op, f: string) => op.filters.includes(f);
+  // Como la base real: un borrado devuelve las filas que borró; sin permiso devuelve [] y no da error
+  let gone = new Set<string>();
+  let deniedDelete: (op: Op) => boolean = () => false;
+  beforeEach(() => { gone = new Set(); deniedDelete = () => false; });
+  const idsIn = (op: Op) => (op.filters.find(f => f.startsWith('id in ')) ?? 'id in ').slice(6).split(',');
+  const deletedNow = (op: Op) => {
+    if (deniedDelete(op)) return [];
+    const now = idsIn(op).filter(id => !gone.has(id));
+    now.forEach(id => gone.add(id));
+    return now.map(id => ({ id }));
+  };
   /** Base simulada: `bases` = versión base por profesional; `sourceSlots` = franjas del origen. */
   const db = (opts: { sourceSlots?: any[]; bases?: Record<string, string> }) => (op: Op) => {
     const bases = opts.bases ?? { 'pro-b': 'base-b', 'pro-c': 'base-c' };
@@ -221,6 +232,8 @@ describe('copiar horario entre profesionales', () => {
       return pro ? [{ id: bases[pro] }] : [];
     }
     if (op.table === 'availability_versions' && op.action === 'insert') return { id: `created-${op.payload.practitioner_id}` };
+    if (op.action === 'delete') return deletedNow(op);
+    if (op.action === 'select' && op.filters.some(f => f.startsWith('id in '))) return idsIn(op).filter(id => !gone.has(id)).map(id => ({ id }));
     if (op.table === 'practitioner_availability' && op.action === 'select') return [{ id: 'old-legacy-1' }, { id: 'old-legacy-2' }];
     if (op.table === 'availability_version_slots' && op.action === 'select') return [{ id: 'old-slot-1' }];
     return undefined;
@@ -313,6 +326,50 @@ describe('copiar horario entre profesionales', () => {
     failOp = op =>
       (op.table === 'availability_version_slots' && op.action === 'insert') ||
       (op.table === 'practitioner_availability' && op.action === 'delete');
+    expect(await copy(['pro-b'])).toEqual([{ practitionerId: 'pro-b', status: 'needs_review' }]);
+  });
+
+  test('si la base no borra las franjas anteriores y no da error, no se informa como copiado', async () => {
+    for (const table of ['practitioner_availability', 'availability_version_slots']) {
+      ops = [];
+      gone = new Set();
+      copyDb = db({});
+      deniedDelete = op => op.table === table;
+      expect(await copy(['pro-b'])).toEqual([{ practitionerId: 'pro-b', status: 'needs_review' }]);
+    }
+  });
+
+  test('un borrado parcial tampoco cuenta como copiado', async () => {
+    const base = db({});
+    copyDb = op => {
+      if (op.table === 'practitioner_availability' && op.action === 'delete') {
+        gone.add('old-legacy-1');
+        return idsIn(op).includes('old-legacy-1') ? [{ id: 'old-legacy-1' }] : [];
+      }
+      return base(op);
+    };
+    expect(await copy(['pro-b'])).toEqual([{ practitionerId: 'pro-b', status: 'needs_review' }]);
+  });
+
+  test('si el primer intento de limpieza falla a medias, el reintento la completa y queda copiado', async () => {
+    copyDb = db({});
+    let failures = 0;
+    failOp = op => op.table === 'availability_version_slots' && op.action === 'delete' && failures++ === 0;
+    expect(await copy(['pro-b'])).toEqual([{ practitionerId: 'pro-b', status: 'copied' }]);
+    expect([...gone].sort()).toEqual(['old-legacy-1', 'old-legacy-2', 'old-slot-1']);
+  });
+
+  test('si no se confirman todas las franjas nuevas, se quitan y el horario anterior queda intacto', async () => {
+    const base = db({});
+    copyDb = op => (op.table === 'practitioner_availability' && op.action === 'insert' ? [{ id: 'new-only-one' }] : base(op));
+    expect(await copy(['pro-b'])).toEqual([{ practitionerId: 'pro-b', status: 'failed' }]);
+    expect([...gone]).toEqual(['new-only-one']);
+  });
+
+  test('si al deshacer la base no borra las franjas nuevas, queda «requiere revisión»', async () => {
+    copyDb = db({});
+    failOp = op => op.table === 'availability_version_slots' && op.action === 'insert';
+    deniedDelete = op => op.table === 'practitioner_availability';
     expect(await copy(['pro-b'])).toEqual([{ practitionerId: 'pro-b', status: 'needs_review' }]);
   });
 });

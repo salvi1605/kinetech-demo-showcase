@@ -7,6 +7,8 @@ export const es = {
     privacy: "Privacidad",
     records: "Historia clínica",
     login: "Iniciar Sesión",
+    switchLanguage: "Cambiar idioma a inglés",
+    openMenu: "Abrir menú",
   },
   footer: {
     rights: "Todos los derechos reservados.",
@@ -39,7 +41,7 @@ export const es = {
         { pain: "Turnos anotados en cuadernos, planillas o chats", solution: "Una agenda online única por profesional, visible para todo el equipo." },
         { pain: "Datos del paciente repartidos en papeles y carpetas", solution: "Ficha completa con datos, obra social y documentos del paciente." },
         { pain: "Doble trabajo entre papel y sistema", solution: "Todo se carga una sola vez y queda disponible desde cualquier dispositivo." },
-        { pain: "Ausencias y huecos que nadie controla", solution: "Control de asistencia, no-shows y estado diario de la agenda." },
+        { pain: "Ausencias y huecos que nadie controla", solution: "Control de asistencia, ausencias y estado diario de la agenda." },
       ],
     },
     benefits: {
@@ -117,7 +119,7 @@ export const es = {
         { title: "Gestión de agenda", desc: "Organiza turnos por profesional, horario y disponibilidad." },
         { title: "Gestión de pacientes", desc: "Registra datos personales, clínicos y documentación en una ficha completa." },
         { title: "Disponibilidad de profesionales", desc: "Configura horarios, excepciones y feriados de forma flexible." },
-        { title: "Control operativo", desc: "Monitorea asistencia, no-shows y el estado diario de la agenda." },
+        { title: "Control operativo", desc: "Monitorea asistencia, ausencias y el estado diario de la agenda." },
       ],
     },
     support: {
@@ -134,8 +136,8 @@ export const es = {
         "Agenda semanal por profesional",
         "Registro completo de pacientes",
         "Gestión de disponibilidad",
-        "Recordatorios de citas por email",
-        "Control de asistencia y no-shows",
+        "Recordatorios de turnos por email",
+        "Control de asistencia y ausencias",
         "Reportes operativos",
         "Acceso web para todo el equipo",
       ],
@@ -195,7 +197,7 @@ export const es = {
       items: [
         { title: "Turnos en segundos", desc: "La recepción da un turno en segundos, lo reprograma sin borrar nada y le copia el horario al paciente." },
         { title: "Ausencias registradas", desc: "Si alguien falta, queda registrado y sabes cuántas ausencias lleva cada paciente." },
-        { title: "Recordatorios por correo", desc: "Puedes enviarle al paciente un recordatorio por correo antes de su cita." },
+        { title: "Recordatorios por correo", desc: "Puedes enviarle al paciente un recordatorio por correo antes de su turno." },
         { title: "Reportes sin cuentas a mano", desc: "Quién vino, quién faltó y qué huecos quedaron, sin hacer cuentas a mano." },
       ],
     },
@@ -313,7 +315,7 @@ export const es = {
       { q: "¿Tengo que instalar algo?", a: "No. AgendixPro funciona desde el navegador en computadora, tablet o celular. Solo necesitas conexión a internet." },
       { q: "¿Sirve para mi clínica o consultorio?", a: "Sí. Está pensado para clínicas de kinesiología, centros de rehabilitación y profesionales que trabajan con agenda por turnos, con uno o varios profesionales." },
       { q: "¿Mis datos y los de mis pacientes están seguros?", a: "Cada usuario entra con su cuenta y su rol, y solo ve la información de su clínica. Los datos se respaldan automáticamente." },
-      { q: "¿Cuánto cuesta?", a: "El plan mensual es de USD 250 e incluye soporte y actualizaciones. La implementación inicial es desde USD 250 (pago único): USD 250 base + USD 150 por sede adicional + USD 30 por profesional adicional." },
+      { q: "¿Cuánto cuesta?", a: "El plan mensual cuesta USD 250/mes hasta 6 profesionales, más USD 30/mes por cada profesional adicional, e incluye soporte y actualizaciones. La implementación inicial es desde USD 250 (pago único): USD 250 base + USD 150 por sede adicional + USD 30 por profesional adicional." },
       { q: "¿Cuánto tarda empezar a usarlo?", a: "Depende del tamaño de la clínica. Configuramos profesionales y horarios con tu equipo y los acompañamos en los primeros días de uso." },
       { q: "¿Tienen soporte?", a: "Sí. El servicio incluye soporte para resolver dudas, mantenimiento y ajustes según las necesidades de la clínica." },
     ],
@@ -373,7 +375,7 @@ export const es = {
     s3title: "3. Precios y facturación",
     s3body: "AgendixPro ofrece planes de suscripción mensual. Los precios vigentes al momento de la contratación son:",
     s3items: [
-      "Plan Primeros Clientes: USD 250 por mes, que incluye hasta 6 profesionales con agenda activa, más USD 30 por mes por cada profesional adicional con agenda activa. Se considera \"profesional con agenda activa\" a toda persona que tenga agenda habilitada en la plataforma durante el mes facturado, sin distinción de profesión ni de carga horaria; el volumen de citas no modifica el conteo. En clínicas con varias sedes, los profesionales se cuentan entre todas las sedes.",
+      "Plan Primeros Clientes: USD 250 por mes, que incluye hasta 6 profesionales con agenda activa, más USD 30 por mes por cada profesional adicional con agenda activa. Se considera \"profesional con agenda activa\" a toda persona que tenga agenda habilitada en la plataforma durante el mes facturado, sin distinción de profesión ni de carga horaria; el volumen de turnos no modifica el conteo. En clínicas con varias sedes, los profesionales se cuentan entre todas las sedes.",
       "Cargo único de implementación: desde USD 250, calculado como USD 250 base (una sede y hasta 6 profesionales), más USD 150 por cada sede adicional y USD 30 por cada profesional adicional. El alcance exacto se define al momento de la contratación.",
       "PLAN FUNDADOR: USD 120 por mes (oferta limitada para clínicas en etapa de adopción temprana).",
       "Todos los precios están expresados en dólares estadounidenses (USD).",
@@ -464,6 +466,30 @@ export const es = {
     s5title: "5. Contacto",
     s5body: "Para solicitar una cancelación o consultar sobre reembolsos, ",
     s5emailButton: "escríbenos por correo",
+  },
+
+  // ── Acceso y registro ──
+  auth: {
+    accountCreatedTitle: "Cuenta creada",
+    accountCreated: "Tu cuenta quedó creada. El acceso lo habilita el administrador de tu clínica o el equipo de AgendixPro.",
+    accountCreatedConfirmEmail: "Tu cuenta quedó creada. Confírmala desde el correo que te enviamos. El acceso lo habilita el administrador de tu clínica o el equipo de AgendixPro.",
+    errors: {
+      invalidCredentials: "Credenciales inválidas. Verifica tu email y contraseña.",
+      emailNotConfirmed: "Email no confirmado. Por favor verifica tu correo.",
+      alreadyRegistered: "Este email ya está registrado. Intenta iniciar sesión.",
+      weakPassword: "La contraseña es débil o fácil de adivinar. Elige una más segura.",
+      samePassword: "La nueva contraseña debe ser diferente a la actual.",
+      invalidEmail: "El email no es válido. Revísalo e inténtalo de nuevo.",
+      signupDisabled: "El registro de cuentas nuevas no está disponible en este momento.",
+      accountDisabled: "Tu cuenta está desactivada. Contacta al administrador de tu clínica.",
+      sessionExpired: "Tu sesión o el enlace venció. Solicita uno nuevo e inténtalo de nuevo.",
+      rateLimit: "Hiciste demasiados intentos. Espera unos minutos y vuelve a intentarlo.",
+      network: "No pudimos conectarnos. Revisa tu conexión e inténtalo de nuevo.",
+      loginFailed: "No se pudo iniciar sesión. Inténtalo de nuevo.",
+      signupFailed: "No se pudo crear la cuenta. Inténtalo de nuevo.",
+      recoveryFailed: "No se pudo enviar el correo de recuperación. Inténtalo de nuevo.",
+      passwordUpdateFailed: "No se pudo cambiar la contraseña. Inténtalo de nuevo.",
+    },
   },
 
   // ── 404 ──

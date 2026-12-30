@@ -19,6 +19,7 @@ import { deleteScheduleException } from '@/utils/scheduleExceptionStorage';
 import { saveErrorMessage } from '@/utils/saveErrors';
 import { useHasRole } from '@/components/shared/RoleGuard';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { LoadErrorAlert } from '@/components/shared/LoadErrorAlert';
 import { ALL_ARGENTINE_HOLIDAYS } from '@/constants/argentineHolidays';
 import type { ScheduleExceptionRow, HolidayRow } from '@/hooks/useScheduleExceptions';
 
@@ -44,6 +45,7 @@ export const Exceptions = () => {
   const [exceptions, setExceptions] = useState<ScheduleExceptionRow[]>([]);
   const [holidays, setHolidays] = useState<HolidayRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadErrors, setLoadErrors] = useState({ exceptions: false, holidays: false });
   const [initialLoaded, setInitialLoaded] = useState(false);
   const [filterType, setFilterType] = useState<string>('all');
   const [filterPractitioner, setFilterPractitioner] = useState<string>('all');
@@ -75,8 +77,13 @@ export const Exceptions = () => {
 
       setExceptions((excRes.data || []) as ScheduleExceptionRow[]);
       setHolidays((holRes.data || []) as HolidayRow[]);
+      setLoadErrors({ exceptions: !!excRes.error, holidays: !!holRes.error });
+      if (excRes.error || holRes.error) console.error('Error fetching exceptions:', excRes.error || holRes.error);
     } catch (err) {
       console.error('Error fetching exceptions:', err);
+      setExceptions([]);
+      setHolidays([]);
+      setLoadErrors({ exceptions: true, holidays: true });
     } finally {
       setLoading(false);
       setInitialLoaded(true);
@@ -120,9 +127,9 @@ export const Exceptions = () => {
       console.error('Error deleting:', err);
       toast({
         title: 'Error',
-        description: deleteTarget.type === 'exception'
-          ? saveErrorMessage(err, 'No se pudo eliminar la excepción. Inténtalo de nuevo.')
-          : err.message,
+        description: saveErrorMessage(err, deleteTarget.type === 'exception'
+          ? 'No se pudo eliminar la excepción. Inténtalo de nuevo.'
+          : 'No se pudo eliminar el feriado. Inténtalo de nuevo.'),
         variant: 'destructive',
       });
     } finally {
@@ -161,7 +168,7 @@ export const Exceptions = () => {
       toast({ title: 'Feriados cargados', description: `Se agregaron ${toInsert.length} feriados` });
       window.dispatchEvent(new Event('exceptionsUpdated'));
     } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+      toast({ title: 'Error', description: saveErrorMessage(err, 'No se pudieron cargar los feriados. Inténtalo de nuevo.'), variant: 'destructive' });
     } finally {
       setLoadingHolidaysBulk(false);
     }
@@ -186,11 +193,22 @@ export const Exceptions = () => {
         </Button>
       </div>
 
+      {(loadErrors.exceptions || loadErrors.holidays) && (
+        <LoadErrorAlert
+          title={loadErrors.exceptions && loadErrors.holidays
+            ? 'No se pudieron cargar las excepciones ni los feriados'
+            : loadErrors.exceptions ? 'No se pudieron cargar las excepciones' : 'No se pudieron cargar los feriados'}
+          description="Es posible que haya días cerrados o bloqueos que no se están mostrando."
+          onRetry={fetchData}
+          retrying={loading}
+        />
+      )}
+
       {/* Tabs */}
       <Tabs defaultValue="exceptions">
         <TabsList>
-          <TabsTrigger value="exceptions">Excepciones ({exceptions.length})</TabsTrigger>
-          <TabsTrigger value="holidays">Feriados ({holidays.length})</TabsTrigger>
+          <TabsTrigger value="exceptions">Excepciones{loadErrors.exceptions ? '' : ` (${exceptions.length})`}</TabsTrigger>
+          <TabsTrigger value="holidays">Feriados{loadErrors.holidays ? '' : ` (${holidays.length})`}</TabsTrigger>
         </TabsList>
 
         {/* Tab: Excepciones */}
@@ -228,7 +246,7 @@ export const Exceptions = () => {
                 <div key={i} className="h-12 w-full rounded bg-muted animate-pulse" />
               ))}
             </Card>
-          ) : filteredExceptions.length === 0 ? (
+          ) : loadErrors.exceptions ? null : filteredExceptions.length === 0 ? (
             <EmptyState
               icon={<AlertTriangle className="h-12 w-12" />}
               title="No hay excepciones"
@@ -309,7 +327,7 @@ export const Exceptions = () => {
                 <Plus className="h-4 w-4 mr-2" />
                 Agregar feriado
               </Button>
-              <Button variant="outline" onClick={loadArgentineHolidays} disabled={loadingHolidaysBulk}>
+              <Button variant="outline" onClick={loadArgentineHolidays} disabled={loadingHolidaysBulk || loading || loadErrors.holidays}>
                 {loadingHolidaysBulk ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Flag className="h-4 w-4 mr-2" />}
                 Cargar feriados AR {new Date().getFullYear()}/{new Date().getFullYear() + 1}
               </Button>
@@ -322,7 +340,7 @@ export const Exceptions = () => {
                 <div key={i} className="h-12 w-full rounded bg-muted animate-pulse" />
               ))}
             </Card>
-          ) : holidays.length === 0 ? (
+          ) : loadErrors.holidays ? null : holidays.length === 0 ? (
             <EmptyState
               icon={<Flag className="h-12 w-12" />}
               title="No hay feriados cargados"

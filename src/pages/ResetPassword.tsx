@@ -8,6 +8,8 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
+import { authErrorMessage } from '@/lib/auth/authErrors';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { z } from 'zod';
 
 const resetSchema = z.object({
@@ -27,6 +29,7 @@ export const ResetPassword = () => {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isValidSession, setIsValidSession] = useState(false);
   const navigate = useNavigate();
+  const { t } = useLanguage();
 
   useEffect(() => {
     // Supabase maneja el token automáticamente via onAuthStateChange
@@ -68,7 +71,7 @@ export const ResetPassword = () => {
     if (error) {
       toast({
         title: "Error",
-        description: error.message,
+        description: authErrorMessage(error, t.auth.errors, 'passwordUpdateFailed'),
         variant: "destructive",
       });
     } else {

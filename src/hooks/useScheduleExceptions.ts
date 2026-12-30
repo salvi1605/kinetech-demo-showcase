@@ -51,12 +51,14 @@ export const useScheduleExceptions = (startDate?: Date, endDate?: Date) => {
   const [exceptions, setExceptions] = useState<ScheduleExceptionRow[]>([]);
   const [holidays, setHolidays] = useState<HolidayRow[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   const fetchData = useCallback(async () => {
     if (!clinicId || !startDate || !endDate) {
       setExceptionsMap(new Map());
       setExceptions([]);
       setHolidays([]);
+      setLoadError(false);
       return;
     }
 
@@ -86,6 +88,11 @@ export const useScheduleExceptions = (startDate?: Date, endDate?: Date) => {
           .select('id, display_name')
           .eq('clinic_id', clinicId),
       ]);
+
+      // Una lectura fallida no es «sin excepciones»: se muestra lo que sí llegó y se avisa
+      const readError = exceptionsRes.error || holidaysRes.error;
+      if (readError) console.error('Error fetching schedule exceptions:', readError);
+      setLoadError(!!readError);
 
       const practitionerMap = new Map<string, string>();
       (practitionersRes.data || []).forEach(p => {
@@ -134,6 +141,7 @@ export const useScheduleExceptions = (startDate?: Date, endDate?: Date) => {
       setExceptionsMap(map);
     } catch (err) {
       console.error('Error fetching schedule exceptions:', err);
+      setLoadError(true);
     } finally {
       setIsLoading(false);
     }
@@ -184,6 +192,7 @@ export const useScheduleExceptions = (startDate?: Date, endDate?: Date) => {
     exceptions,
     holidays,
     isLoading,
+    loadError,
     isBlocked,
     refetch: fetchData,
   };

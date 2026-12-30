@@ -496,7 +496,7 @@ export function EditClinicForm({ clinic, settings, onSuccess }: EditClinicFormPr
                     />
                   </FormControl>
                   <FormDescription>
-                    Número de citas simultáneas permitidas en cada bloque de 30 minutos
+                    Número de turnos simultáneos permitidos en cada bloque de 30 minutos
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -537,7 +537,7 @@ export function EditClinicForm({ clinic, settings, onSuccess }: EditClinicFormPr
                       />
                     </FormControl>
                     <FormDescription>
-                      Hora a la que puede empezar la última cita. Con bloques de 30 min, la última cita termina 30 min después (ej.: 19:00 → cierre 19:30)
+                      Hora a la que puede empezar el último turno. Con bloques de 30 min, el último turno termina 30 min después (ej.: 19:00 → cierre 19:30)
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
@@ -633,7 +633,7 @@ export function EditClinicForm({ clinic, settings, onSuccess }: EditClinicFormPr
                     <FormLabel>Envío manual de información de turnos</FormLabel>
                     <FormDescription>
                       Cuando está activo, el personal puede usar el botón
-                      "Enviar información del turno" desde el detalle de la cita.
+                      "Enviar información del turno" desde el detalle del turno.
                       Los cambios se guardan automáticamente.
                     </FormDescription>
                   </div>
