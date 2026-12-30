@@ -32,16 +32,22 @@ export async function addTreatmentPractitioners(
   if (error) throw error;
 }
 
-/** Reemplaza los profesionales de un tratamiento. Si falla el borrado, no agrega nada. */
+/** Reemplaza solo los vínculos de profesionales activos; los inactivos se conservan. */
 export async function replaceTreatmentPractitioners(
   clinicId: string,
   treatmentId: string,
-  practitionerIds: string[]
+  practitionerIds: string[],
+  activePractitionerIds: string[]
 ): Promise<void> {
+  if (activePractitionerIds.length === 0) return;
+
+  const activeIds = new Set(activePractitionerIds);
+  const selectedActiveIds = practitionerIds.filter(id => activeIds.has(id));
   const { error } = await supabase
     .from('practitioner_treatments')
     .delete()
-    .eq('treatment_type_id', treatmentId);
+    .eq('treatment_type_id', treatmentId)
+    .in('practitioner_id', activePractitionerIds);
   if (error) throw error;
-  await addTreatmentPractitioners(clinicId, treatmentId, practitionerIds);
+  await addTreatmentPractitioners(clinicId, treatmentId, selectedActiveIds);
 }

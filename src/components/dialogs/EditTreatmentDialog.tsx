@@ -73,9 +73,14 @@ export const EditTreatmentDialog = ({ open, onOpenChange, treatment, clinicPract
         max_concurrent: data.maxConcurrent,
       });
 
-      // Sync practitioner links: delete all then re-insert
+      // Reemplaza solo los vínculos activos; los inactivos quedan intactos
       try {
-        await replaceTreatmentPractitioners(state.currentClinicId, treatment.id, selectedPractitioners);
+        await replaceTreatmentPractitioners(
+          state.currentClinicId,
+          treatment.id,
+          selectedPractitioners,
+          clinicPractitioners.practitioners.map(p => p.id)
+        );
       } catch (linkErr) {
         console.error('Error saving treatment practitioners:', linkErr);
         window.dispatchEvent(new Event('treatmentUpdated'));

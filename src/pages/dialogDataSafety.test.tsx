@@ -3,7 +3,7 @@ import React from 'react';
 import { beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-type Op = { table: string; action: string; payload?: any };
+type Op = { table: string; action: string; payload?: any; filters: string[] };
 let ops: Op[] = [];
 let failRead: string | null = null;
 let savedRows: { id: string }[] = [];
@@ -18,7 +18,7 @@ const practitioner = {
 mock.module('@/integrations/supabase/client', () => ({
   supabase: {
     from: (table: string) => {
-      const op: Op = { table, action: 'select' };
+      const op: Op = { table, action: 'select', filters: [] };
       ops.push(op);
       const result = () => {
         if (op.action === 'select') {
@@ -36,7 +36,10 @@ mock.module('@/integrations/supabase/client', () => ({
         insert: (payload: any) => { op.action = 'insert'; op.payload = payload; return b; },
         update: (payload: any) => { op.action = 'update'; op.payload = payload; return b; },
         delete: () => { op.action = 'delete'; return b; },
-        eq: () => b, is: () => b, in: () => b, order: () => b, limit: () => b, range: () => b,
+        eq: (col: string, val: any) => { op.filters.push(`${col}=${val}`); return b; },
+        is: () => b,
+        in: (col: string, val: any[]) => { op.filters.push(`${col} in (${val.join(',')})`); return b; },
+        order: () => b, limit: () => b, range: () => b,
         single: () => Promise.resolve(result()),
         maybeSingle: () => Promise.resolve({ data: null, error: null }),
         then: (resolve: any, reject: any) => Promise.resolve(result()).then(resolve, reject),
@@ -68,7 +71,9 @@ mock.module('@/components/ui/dialog', () => ({
 }));
 const Select = ({ onValueChange, children }: any) => <div data-select onChange={onValueChange}>{children}</div>;
 mock.module('@/components/ui/select', () => ({ Select, SelectContent: Pass, SelectItem: Pass, SelectTrigger: Pass, SelectValue: Pass }));
-mock.module('@/components/ui/tabs', () => ({ Tabs: Pass, TabsContent: Pass, TabsList: Pass, TabsTrigger: Pass }));
+const TabsList = ({ children }: { children?: React.ReactNode }) => <>{children}</>;
+const TabsTrigger = ({ children }: { children?: React.ReactNode }) => <>{children}</>;
+mock.module('@/components/ui/tabs', () => ({ Tabs: Pass, TabsContent: Pass, TabsList, TabsTrigger }));
 mock.module('@/components/ui/tooltip', () => ({ Tooltip: Pass, TooltipContent: Pass, TooltipProvider: Pass, TooltipTrigger: Pass }));
 mock.module('@/components/ui/switch', () => ({ Switch: stub }));
 mock.module('@/components/ui/checkbox', () => ({
@@ -111,6 +116,7 @@ mock.module('@/components/dialogs/EditTreatmentDialog', () => ({ EditTreatmentDi
 mock.module('@/components/dialogs/NewTreatmentDialog', () => ({ NewTreatmentDialog: newTreatment.NewTreatmentDialog }));
 const { LinkPractitionerModal } = await realDialog('LinkPractitionerModal');
 const { EditProfessionalDialog } = await realDialog('EditProfessionalDialog');
+const { NewProfessionalDialog } = await realDialog('NewProfessionalDialog');
 const { default: Treatments } = await import('./Treatments');
 const { Patients } = await import('./Patients');
 
@@ -263,6 +269,57 @@ describe('Tratamientos entrando directo', () => {
   test('una clínica sin profesionales lo sigue diciendo', async () => {
     treatmentsHook = { ...treatmentsHook, clinicPractitioners: [] };
     expect(textOf((await openNew()).root)).toContain('No hay profesionales configurados');
+  });
+
+  test('al guardar, reemplaza solo activos y no reinserta un profesional inactivo', async () => {
+    treatmentsHook = {
+      ...treatmentsHook,
+      treatments: [{
+        ...treatmentsHook.treatments[0],
+        practitioners: [
+          { id: 'p1', display_name: 'Ana Paz', color: null },
+          { id: 'p3', display_name: 'Profesional inactivo', color: null },
+        ],
+      }],
+    };
+    const r = await openEdit();
+    await submit(r);
+    const deletion = writes().find(o => o.table === 'practitioner_treatments' && o.action === 'delete');
+    expect(deletion?.filters).toEqual(['treatment_type_id=t1', 'practitioner_id in (p1,p2)']);
+    const inserted = writes()
+      .filter(o => o.table === 'practitioner_treatments' && o.action === 'insert')
+      .flatMap(o => o.payload.map((p: any) => p.practitioner_id));
+    expect(inserted).toEqual(['p1']);
+    expect(toasts.map(t => t.kind)).toEqual(['success']);
+  });
+
+  test('desmarcar un profesional activo sigue quitando su vínculo', async () => {
+    const r = await openEdit();
+    const checkbox = r.root.findAll(n => n.type === 'input' && n.props.type === 'checkbox')[0];
+    await act(async () => { checkbox.props.onChange(); });
+    await submit(r);
+    expect(writes().some(o => o.table === 'practitioner_treatments' && o.action === 'delete')).toBe(true);
+    expect(writes().some(o => o.table === 'practitioner_treatments' && o.action === 'insert')).toBe(false);
+  });
+});
+
+describe('Pestañas de profesionales en pantallas chicas', () => {
+  test('Nuevo y Editar usan desplazamiento horizontal y mantienen la grilla desde sm', async () => {
+    for (const dialog of [
+      <NewProfessionalDialog onClose={() => {}} />,
+      <EditProfessionalDialog professional={{ id: 'p1', name: 'Ana Paz' } as any} onClose={() => {}} />,
+    ]) {
+      const r = await render(dialog);
+      expect(r.root.findByType('form').props.className).toContain('min-w-0');
+      const list = r.root.findByType(TabsList);
+      expect(list.props.className).toContain('overflow-x-auto');
+      expect(list.props.className).toContain('sm:grid');
+      expect(list.props.className).toContain('sm:grid-cols-5');
+      const triggers = r.root.findAllByType(TabsTrigger);
+      expect(triggers).toHaveLength(5);
+      expect(triggers.every(t => t.props.className.includes('shrink-0'))).toBe(true);
+      await act(async () => { r.unmount(); });
+    }
   });
 });
 

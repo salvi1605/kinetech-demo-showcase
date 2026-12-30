@@ -210,14 +210,14 @@ export const NewProfessionalDialog = ({ onClose }: NewProfessionalDialogProps) =
           <DialogTitle>Nuevo Profesional</DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <Tabs defaultValue="identificacion">
-            <TabsList className="grid grid-cols-5 mb-4">
-              <TabsTrigger value="identificacion">Identificación</TabsTrigger>
-              <TabsTrigger value="profesional">Profesional</TabsTrigger>
-              <TabsTrigger value="tratamientos">Tratamientos</TabsTrigger>
-              <TabsTrigger value="disponibilidad">Disponibilidad</TabsTrigger>
-              <TabsTrigger value="visibilidad">Visibilidad</TabsTrigger>
+        <form onSubmit={handleSubmit(onSubmit)} className="min-w-0 space-y-4">
+          <Tabs defaultValue="identificacion" className="min-w-0">
+            <TabsList className="mb-4 flex w-full justify-start overflow-x-auto sm:grid sm:grid-cols-5 sm:overflow-visible">
+              <TabsTrigger value="identificacion" className="shrink-0 sm:min-w-0 sm:px-2 lg:px-3">Identificación</TabsTrigger>
+              <TabsTrigger value="profesional" className="shrink-0 sm:min-w-0 sm:px-2 lg:px-3">Profesional</TabsTrigger>
+              <TabsTrigger value="tratamientos" className="shrink-0 sm:min-w-0 sm:px-2 lg:px-3">Tratamientos</TabsTrigger>
+              <TabsTrigger value="disponibilidad" className="shrink-0 sm:min-w-0 sm:px-2 lg:px-3">Disponibilidad</TabsTrigger>
+              <TabsTrigger value="visibilidad" className="shrink-0 sm:min-w-0 sm:px-2 lg:px-3">Visibilidad</TabsTrigger>
             </TabsList>
 
             {/* Identificación */}

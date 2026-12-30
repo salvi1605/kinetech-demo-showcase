@@ -40,6 +40,9 @@ mock.module('@/components/ui/tabs', () => ({ Tabs: Pass, TabsList: Pass, TabsTri
 mock.module('@/components/ui/select', () => ({ Select: Pass, SelectContent: Pass, SelectItem: Pass, SelectTrigger: Pass, SelectValue: Pass }));
 mock.module('@/components/ui/switch', () => ({ Switch: () => null }));
 const stub = () => null;
+mock.module('@/components/shared/FloatingActionButton', () => ({
+  FloatingActionButton: ({ children, ariaLabel }: any) => <button aria-label={ariaLabel}>{children}</button>,
+}));
 const EditTreatment = ({ open }: { open: boolean }) => (open ? <p>Editar Tratamiento abierto</p> : null);
 mock.module('@/components/dialogs/NewProfessionalDialog', () => ({ NewProfessionalDialog: stub }));
 mock.module('@/components/dialogs/EditProfessionalDialog', () => ({ EditProfessionalDialog: stub }));

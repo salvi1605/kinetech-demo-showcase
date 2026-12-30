@@ -23,6 +23,7 @@ mock.module('@/integrations/supabase/client', () => ({
         update: (payload: any) => { op.action = 'update'; op.payload = payload; return b; },
         delete: () => { op.action = 'delete'; return b; },
         eq: (col: string, val: any) => { op.filters.push(`${col}=${val}`); return b; },
+        in: (col: string, val: any[]) => { op.filters.push(`${col} in (${val.join(',')})`); return b; },
         is: () => b,
         order: () => b,
         limit: () => b,
@@ -102,8 +103,28 @@ describe('horarios y tratamientos del profesional', () => {
 describe('profesionales de un tratamiento', () => {
   test('si falla el borrado, avisa y no agrega vínculos', async () => {
     failOn = op => op.action === 'delete';
-    await expect(replaceTreatmentPractitioners('c1', 't1', ['p1'])).rejects.toMatchObject({ code: 'XX000' });
+    await expect(replaceTreatmentPractitioners('c1', 't1', ['p1'], ['p1', 'p2'])).rejects.toMatchObject({ code: 'XX000' });
     expect(ops.some(o => o.action === 'insert')).toBe(false);
+  });
+
+  test('reemplaza solo activos y no reinserta un vínculo inactivo', async () => {
+    await replaceTreatmentPractitioners('c1', 't1', ['p1', 'p3'], ['p1', 'p2']);
+    const deletion = ops.find(o => o.action === 'delete');
+    expect(deletion?.filters).toEqual(['treatment_type_id=t1', 'practitioner_id in (p1,p2)']);
+    const inserted = ops.filter(o => o.action === 'insert').flatMap(o => o.payload.map((p: any) => p.practitioner_id));
+    expect(inserted).toEqual(['p1']);
+    expect(JSON.stringify(ops)).not.toContain('p3');
+  });
+
+  test('desmarcar un profesional activo quita su vínculo sin insertar nada', async () => {
+    await replaceTreatmentPractitioners('c1', 't1', [], ['p1', 'p2']);
+    expect(ops.find(o => o.action === 'delete')?.filters).toContain('practitioner_id in (p1,p2)');
+    expect(ops.some(o => o.action === 'insert')).toBe(false);
+  });
+
+  test('si no hay profesionales activos, no toca los vínculos existentes', async () => {
+    await replaceTreatmentPractitioners('c1', 't1', [], []);
+    expect(ops).toEqual([]);
   });
 });
 
